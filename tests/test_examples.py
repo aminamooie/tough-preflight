@@ -86,7 +86,7 @@ def test_checks_table_matches_the_code():
                        for p in sorted((ROOT / "tough_preflight").rglob("*.py")))
     in_code = dict(re.findall(r'Finding\(\s*"(T\d{3})",\s*Severity\.(ERROR|WARNING|INFO)',
                               source))
-    assert len(in_code) == 11
+    assert len(in_code) == 12
     assert documented == in_code
 
 

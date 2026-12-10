@@ -35,7 +35,9 @@ def render_report(report: ValidationReport, as_json: bool) -> tuple[str, int]:
     lines = [f"{f.severity.value.upper()} {f.code}: {f.message}" for f in report.findings]
     e = len(report.by_severity(Severity.ERROR))
     w = len(report.by_severity(Severity.WARNING))
-    lines.append(f"\n{len(report.findings)} finding(s): {e} error(s), {w} warning(s)")
+    n = len(report.by_severity(Severity.INFO))
+    notes = f", {n} note(s)" if n else ""
+    lines.append(f"\n{len(report.findings)} finding(s): {e} error(s), {w} warning(s){notes}")
     return "\n".join(lines), code
 
 

@@ -10,10 +10,22 @@ def check_eos(deck: Deck) -> list[Finding]:
                         suggestion="pass --eos (e.g. EOS1)")]
     if not SCHEMA.is_known_eos(deck.eos):
         return [Finding("T041", Severity.ERROR, f"unknown EOS module '{deck.eos}'")]
+    if not deck.initial_conditions:
+        return []
+    if deck.multi_nkin and deck.multi_nkin != deck.multi_nk:
+        # NKIN is the number of components the INCON data describe (TOUGH2 guide, p. 162).
+        # The guides do not give the number of INCON values for that case in general.
+        return [Finding("T044", Severity.INFO,
+                        f"INCON value counts not checked: MULTI sets NKIN = {deck.multi_nkin} "
+                        f"(NK = {deck.multi_nk})")]
+    expected = SCHEMA.incon_value_count(deck.eos, deck.multi_nk)
+    if expected is None:
+        return [Finding("T044", Severity.INFO,
+                        f"INCON value counts not checked: no documented count for "
+                        f"EOS '{deck.eos}'")]
     out: list[Finding] = []
-    expected = SCHEMA.primary_variable_count(deck.eos)
     for ic in deck.initial_conditions:
-        if ic.n_values and expected and ic.n_values != expected:
+        if ic.n_values and ic.n_values != expected:
             out.append(Finding("T043", Severity.ERROR,
                 f"INCON for '{ic.element}' has {ic.n_values} values; "
                 f"EOS '{deck.eos}' expects {expected}", location=ic.element))

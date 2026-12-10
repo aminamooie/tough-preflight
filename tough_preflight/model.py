@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 @dataclass
 class Element:
     name: str
-    rock: str | None = None
+    rock: str | int | None = None   # an int is a position in ROCKS, counting from 1
 
 
 @dataclass
@@ -32,6 +32,8 @@ class Deck:
     block_order: list[str] = field(default_factory=list)
     has_terminator: bool = False
     eos: str | None = None
+    multi_nk: int | None = None     # NK from the MULTI block, if the deck has one
+    multi_nkin: int | None = None   # NKIN from the MULTI block, if given
     rocks: list[str] = field(default_factory=list)
     elements: list[Element] = field(default_factory=list)
     connections: list[Connection] = field(default_factory=list)

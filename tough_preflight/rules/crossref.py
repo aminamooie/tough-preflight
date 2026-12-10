@@ -26,7 +26,17 @@ def check_crossref(deck: Deck) -> list[Finding]:
                                location=name))
     rockset = set(deck.rocks)
     for e in deck.elements:
-        if e.rock is not None and e.rock not in rockset:
+        if e.rock is None:
+            continue
+        if isinstance(e.rock, int):
+            # A material given as a number is the sequence number of a ROCKS entry
+            # (TOUGH2 User's Guide v2.0, LBNL-43134, p. 172). toughio reads it as an int.
+            if not 1 <= e.rock <= len(deck.rocks):
+                out.append(Finding("T032", Severity.ERROR,
+                                   f"element '{e.name}' uses rock type number {e.rock}; "
+                                   f"ROCKS has {len(deck.rocks)}",
+                                   location=e.name))
+        elif e.rock not in rockset:
             out.append(Finding("T032", Severity.ERROR,
                                f"element '{e.name}' uses material '{e.rock}' not in ROCKS",
                                location=e.name))

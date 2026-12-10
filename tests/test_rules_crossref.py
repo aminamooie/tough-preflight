@@ -23,6 +23,20 @@ def test_dangling_and_material(make_deck):
     assert "T032" in codes        # NOPE not in rocks
 
 
+def test_numbered_rock_types_resolve_by_position(make_deck):
+    d = make_deck(rocks=["POMED", "CLAY1"],
+                  elements=[Element("AAA01", 1), Element("AAA02", 2)])
+    assert check_crossref(d) == []
+
+
+def test_numbered_rock_types_out_of_range(make_deck):
+    d = make_deck(rocks=["POMED", "CLAY1"],
+                  elements=[Element("AAA01", 3), Element("AAA02", 0)])
+    fs = check_crossref(d)
+    assert [(f.code, f.location) for f in fs] == [("T032", "AAA01"), ("T032", "AAA02")]
+    assert "number 3" in fs[0].message
+
+
 def test_unresolved_external_mesh_warns(make_deck):
     d = make_deck(uses_external_mesh=True, elements=[],
                   connections=[Connection("AAA01","AAA02")],

@@ -1,34 +1,68 @@
+"""What tough-preflight knows about TOUGH3's EOS modules, and where each fact comes from.
+
+Sources, all published by Lawrence Berkeley National Laboratory (page numbers are the
+printed ones):
+- TOUGH3 page: https://tough.lbl.gov/software/tough3/, the "Equation-of-State Modules" table.
+- TOUGH2 guide: TOUGH2 User's Guide, Version 2.0, LBNL-43134 (1999).
+- EOS addenda: "Some Equation of State Modules for TOUGH3" (TOUGH3_EOS.pdf, listed as the
+  TOUGH3 Addenda on the TOUGH3 page).
+- ECO2N guide: LBNL-57952 (2005). ECO2M guide: LBNL-4590E (2011, updated 2013).
+"""
 from __future__ import annotations
 
-# Snapshot of NEQ (primary variables per element) from toughio's `eos` table
-# (toughio 1.15.1). Verified by test_counts_match_toughio_source.
-EOS_PRIMARY_VARS: dict[str, int] = {
-    "eos1": 2,
-    "eos2": 3,
-    "eos3": 3,
-    "eos4": 3,
-    "eos5": 3,
-    "eos7": 3,
-    "eos8": 3,
-    "eos9": 1,
-    "ewasg": 4,
-    "eco2n": 4,
-    "eco2n_v2": 4,
-    "eco2m": 4,
-    # tmvoc omitted: toughio's eos['tmvoc'] is None (no fixed NEQ). Verified 2026-06-22.
+# T041. The modules in the TOUGH3 page's table, plus the three that the page says are
+# licensed separately: EOS7C-ECBM, T2Well-ECO2N and EOS9nT.
+KNOWN_EOS = frozenset({
+    "eos1", "eos2", "eos3", "eos4", "eos5", "eos7", "eos7r", "eos7c", "eos7ca", "eos8",
+    "eos9", "ewasg", "eco2n", "eco2m", "tmvoc",
+    "eos7c-ecbm", "t2well-eco2n", "eos9nt",
+})
+
+# T043. The default number of mass components, NK, of each module whose summary table
+# lists its primary variables. An INCON record carries NK + 1 primary variables
+# (TOUGH2 guide, Eq. 4, p. 11). NEQ = NK, which turns the energy balance off, does not
+# change that: the last primary variable must then be temperature, and it is still given
+# (TOUGH2 guide, pp. 15-16; EOS addenda, p. 33). A MULTI block replaces the default NK
+# (TOUGH2 guide, p. 162).
+DEFAULT_NK: dict[str, int] = {
+    "eos1": 1,   # EOS addenda, Table 1, p. 3
+    "eos2": 2,   # EOS addenda, Table 5, p. 26
+    "eos3": 2,   # EOS addenda, Table 6, p. 34
+    "eos4": 2,   # EOS addenda, Table 7, p. 48
+    "eos5": 2,   # EOS addenda, Table 2, p. 61 (the table is titled "Summary of EOS3")
+    "eos7": 3,   # EOS addenda, Table 8, p. 69
+    "eos7r": 5,  # EOS addenda, Table 9, p. 80
+    "eos8": 3,   # EOS addenda, Table 1, p. 99
+    "ewasg": 3,  # EOS addenda, Table 1, p. 127
+    "eco2n": 3,  # ECO2N guide, Table 1, p. 6
+    "eco2m": 3,  # ECO2M guide, p. 6, and Table 2, p. 7
 }
+
+# EOS9 has a single primary variable, water pressure or water saturation, and no other
+# parameter choices (EOS addenda, Table 10, p. 109).
+FIXED_INCON_COUNT: dict[str, int] = {"eos9": 1}
 
 GEOTHERMAL_EOS = frozenset({"eos1", "eos2", "ewasg"})
 
+
 class ToughSchema:
     def is_known_eos(self, name: str) -> bool:
-        return name.lower() in EOS_PRIMARY_VARS
+        return name.lower() in KNOWN_EOS
 
     def is_geothermal_eos(self, name: str) -> bool:
         return name.lower() in GEOTHERMAL_EOS
 
-    def primary_variable_count(self, name: str) -> int | None:
-        return EOS_PRIMARY_VARS.get(name.lower())
+    def incon_value_count(self, name: str, n_components: int | None = None) -> int | None:
+        """How many values an INCON record carries for this module, or None if not known here.
+
+        n_components is NK from the deck's MULTI block, when the deck has one.
+        """
+        key = name.lower()
+        if key in FIXED_INCON_COUNT:
+            return FIXED_INCON_COUNT[key]
+        if key not in DEFAULT_NK:
+            return None
+        return (n_components or DEFAULT_NK[key]) + 1
 
 
 SCHEMA = ToughSchema()

@@ -1,6 +1,8 @@
 from __future__ import annotations
 from pathlib import Path
+import pytest
 import toughio
+from toughio._exceptions import ReadError
 from tough_preflight.adapter import load_deck
 from tough_preflight.validator import validate
 
@@ -30,3 +32,86 @@ def test_roundtrip_deck_has_no_errors(tmp_path: Path):
     report = validate(deck)
     errors = [f for f in report.findings if f.severity.value == "error"]
     assert errors == [], f"unexpected errors on a valid deck: {errors}"
+
+
+# The decks below go through toughio's writer and reader, as a user's deck would.
+
+def _write_deck(path: Path, **changes) -> Path:
+    params = {
+        "title": "two cells",
+        "rocks": {"POMED": {"density": 2650.0, "porosity": 0.1, "permeability": 1e-13,
+                            "conductivity": 2.1, "specific_heat": 1000.0}},
+        "options": {"n_cycle": 10, "t_max": 1e9, "gravity": 9.81},
+        "elements": {"AAA 1": {"material": "POMED", "volume": 1.0},
+                     "AAA 2": {"material": "POMED", "volume": 1.0}},
+        "connections": {"AAA 1AAA 2": {"interface_area": 1.0, "nodal_distances": [0.5, 0.5],
+                                       "permeability_direction": 1,
+                                       "gravity_cosine_angle": 0.0}},
+    }
+    params.update(changes)
+    toughio.write_input(str(path), params)
+    return path
+
+
+def _codes(path: Path, eos: str) -> list[str]:
+    return [f.code for f in validate(load_deck(path, eos=eos)).findings]
+
+
+def test_eos7_deck_without_multi_takes_four_incon_values(tmp_path: Path):
+    values = {"values": [1.0e5, 0.1, 0.0, 20.0]}   # P, Xb, X, T
+    p = _write_deck(tmp_path / "eos7", initial_conditions={"AAA 1": values, "AAA 2": values})
+    assert "MULTI" not in p.read_text()
+    assert _codes(p, "EOS7") == []
+
+
+def test_multi_block_sets_nk(tmp_path: Path):
+    values = {"values": [1.0e5, 20.0]}             # EOS4 water only: P, T
+    p = _write_deck(tmp_path / "eos4", eos="eos4", n_component=1,
+                    initial_conditions={"AAA 1": values, "AAA 2": values})
+    deck = load_deck(p, eos="EOS4")
+    assert (deck.multi_nk, deck.multi_nkin) == (1, None)
+    assert _codes(p, "EOS4") == []
+
+
+def test_multi_block_nkin_is_read(tmp_path: Path):
+    values = {"values": [1.0e5, 0.1, 20.0]}        # P, Xb, T: data from an EOS7 run without air
+    p = _write_deck(tmp_path / "eos7", eos="eos7", n_component_incon=2,
+                    initial_conditions={"AAA 1": values, "AAA 2": values})
+    deck = load_deck(p, eos="EOS7")
+    assert (deck.multi_nk, deck.multi_nkin) == (3, 2)
+    assert _codes(p, "EOS7") == ["T044"]
+
+
+def test_known_limit_nkin_deck_that_toughio_cannot_read(tmp_path: Path):
+    """README, known limits: toughio reads NK + 1 values per INCON record despite NKIN."""
+    values = {"values": [1.0e5, 0.1, 0.0, 20.0]}   # EOS7 data for an EOS7R run
+    # toughio cannot write for EOS7R, so MULTI (5, 5, 2, 6, 3) is built from its EOS7 defaults.
+    p = _write_deck(tmp_path / "eos7r", eos="eos7", n_component=5, isothermal=True,
+                    n_component_incon=3,
+                    initial_conditions={"AAA 1": values, "AAA 2": values})
+    assert "    5    5    2    6    3" in p.read_text()
+    with pytest.raises(ReadError):
+        load_deck(p, eos="EOS7R")
+
+
+def test_numbered_rock_types(tmp_path: Path):
+    p = _write_deck(tmp_path / "numbered", elements={
+        "AAA 1": {"material": 1, "volume": 1.0},   # the first ROCKS entry
+        "AAA 2": {"material": 2, "volume": 1.0},   # ROCKS has only one entry
+        "AAA 3": {"volume": 1.0},                  # blank: TOUGH assigns the first entry
+    })
+    deck = load_deck(p, eos="EOS1")
+    assert [e.rock for e in deck.elements] == [1, 2, None]
+    assert _codes(p, "EOS1") == ["T032"]
+
+
+def test_known_limit_material_fields_read_as_numbers(tmp_path: Path):
+    """README, known limit 5: toughio reads a whole number with blanks around it as a number."""
+    lines = _write_deck(tmp_path / "fields").read_text().splitlines()
+    row = lines.index(next(x for x in lines if x.startswith("ELEME"))) + 1   # record AAA 1
+    assert lines[row].startswith("AAA 1")
+    for field, expected in [("1    ", 1), ("  123", 123), ("1 2  ", "1 2")]:
+        edited = lines[:row] + [lines[row][:15] + field + lines[row][20:]] + lines[row + 1:]
+        q = tmp_path / "edited"
+        q.write_text("\n".join(edited) + "\n")
+        assert toughio.read_input(str(q))["elements"]["AAA 1"]["material"] == expected, field

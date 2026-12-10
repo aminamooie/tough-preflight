@@ -23,6 +23,9 @@ def deck_from_toughio(parsed: dict, block_order: list[str], has_terminator: bool
         title=parsed.get("title"),
         block_order=list(block_order), has_terminator=has_terminator,
         eos=eos.upper() if isinstance(eos, str) else None,
+        # toughio reads MULTI's NK and NKIN into these keys; they are absent without MULTI.
+        multi_nk=parsed.get("n_component") or None,
+        multi_nkin=parsed.get("n_component_incon") or None,
         rocks=list((parsed.get("rocks", {}) or {}).keys()),
         elements=elements, connections=connections,
         generators=generators, initial_conditions=incon,

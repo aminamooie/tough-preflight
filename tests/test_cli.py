@@ -10,6 +10,14 @@ def test_human():
     assert "ERROR T010" in out and code == 1
 
 
+def test_human_counts_notes_only_when_there_are_some():
+    note = Finding("T044", Severity.INFO, "INCON value counts not checked")
+    out, code = render_report(ValidationReport([note]), False)
+    assert out.endswith("1 finding(s): 0 error(s), 0 warning(s), 1 note(s)") and code == 0
+    out, _ = render_report(ValidationReport([]), False)
+    assert out.endswith("0 finding(s): 0 error(s), 0 warning(s)")
+
+
 def test_json():
     out, code = render_report(ValidationReport([Finding("T042", Severity.WARNING, "non-geo eos")]), True)
     p = json.loads(out)

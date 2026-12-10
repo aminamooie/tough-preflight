@@ -6,11 +6,14 @@ deck with [toughio](https://github.com/keurfonluu/toughio) and reports, each und
 - a missing title, ROCKS block or ENDCY/ENDFI record, and a CONNE block placed before ELEME;
 - element names used in CONNE, GENER or INCON that are not defined in ELEME or in a separate
   MESH file, and rock types used in ELEME that are not defined in ROCKS;
-- an EOS module name it does not know, and INCON records that do not have the number of values
-  that EOS expects.
+- an EOS module name that is not on LBNL's list of TOUGH3 modules, and INCON records that do
+  not have the number of values the module's guide gives.
 
-There are 11 checks; one of them runs only when asked for. The tool does not check values
+There are 12 checks; one of them runs only when asked for. The TOUGH3 facts they rely on are
+cited to LBNL's published guides under [Sources](#sources). The tool does not check values
 against physical ranges, and it does not run TOUGH3.
+
+TOUGH3 is developed by Lawrence Berkeley National Laboratory. This project is independent and is not affiliated with or endorsed by LBNL.
 
 ## Quick start
 
@@ -40,8 +43,8 @@ tough-preflight validate DECK [--eos NAME] [--mesh FILE] [--profile geothermal] 
 ```
 
 - `--eos NAME`: the EOS module the deck is written for, such as EOS1, EOS3 or ECO2N; letter case
-  does not matter. The tool does not work out the EOS from the deck. Without `--eos`, T041 and
-  T043 do not run, and T040 says so.
+  does not matter. The tool does not work out the EOS from the deck. Without `--eos`, T041,
+  T043 and T044 do not run, and T040 says so.
 - `--mesh FILE`: a MESH file with ELEME and CONNE blocks, for decks that keep the grid in a
   separate file. Its elements and connections are added to the deck's before the
   cross-reference checks run.
@@ -49,8 +52,8 @@ tough-preflight validate DECK [--eos NAME] [--mesh FILE] [--profile geothermal] 
 - `--json`: print the findings as a JSON list, with `code`, `severity`, `message`, `location`
   and `suggestion` for each.
 
-Exit status: 0 if there are no errors (warnings do not count), 1 if there is at least one
-error, 2 if the deck or the MESH file cannot be read or an option is wrong.
+Exit status: 0 if there are no errors (warnings and notes do not count), 1 if there is at least
+one error, 2 if the deck or the MESH file cannot be read or an option is wrong.
 
 ## Checks
 
@@ -65,24 +68,34 @@ made by this tool.
 | T020 | ERROR | The CONNE block comes before the ELEME block. | Format |
 | T030 | ERROR | A CONNE, GENER or INCON record names an element that is in neither ELEME nor the `--mesh` file. Reported once per name and block. | Format |
 | T031 | WARNING | The deck has no ELEME block and no `--mesh` was given, so T030 and T032 did not run. | Judgment call |
-| T032 | ERROR | An ELEME record names a rock type that is not in ROCKS. See known limit 4. | Format |
-| T040 | WARNING | No `--eos` was given, so T041 and T043 did not run. | Judgment call |
-| T041 | ERROR | The `--eos` name is not one of EOS1, EOS2, EOS3, EOS4, EOS5, EOS7, EOS8, EOS9, EWASG, ECO2N, ECO2N_V2 and ECO2M. See known limit 5. | Format |
+| T032 | ERROR | An ELEME record names a rock type that is not in ROCKS, or gives a rock type number that is not a position in ROCKS. Numbers count from 1, the first entry in ROCKS. See known limit 5. | Format |
+| T040 | WARNING | No `--eos` was given, so T041, T043 and T044 did not run. | Judgment call |
+| T041 | ERROR | The `--eos` name is not one of the modules on LBNL's TOUGH3 page: EOS1, EOS2, EOS3, EOS4, EOS5, EOS7, EOS7R, EOS7C, EOS7CA, EOS8, EOS9, EWASG, ECO2N, ECO2M and TMVOC, or EOS7C-ECBM, T2Well-ECO2N and EOS9nT, which the page names as licensed separately. | Format |
 | T042 | WARNING | Opt-in, only with `--profile geothermal`: the `--eos` name is not EOS1, EOS2 or EWASG. | Judgment call |
-| T043 | ERROR | An INCON record has a different number of values than the EOS expects: 1 for EOS9; 2 for EOS1; 3 for EOS2, EOS3, EOS4, EOS5, EOS7 and EOS8; 4 for EWASG, ECO2N, ECO2N_V2 and ECO2M. | Format |
+| T043 | ERROR | An INCON record does not have NK + 1 values, NK being the number of mass components: from the deck's MULTI block if it has one, otherwise the module's default (1 for EOS1; 2 for EOS2, EOS3, EOS4 and EOS5; 3 for EOS7, EOS8, EWASG, ECO2N and ECO2M; 5 for EOS7R). EOS9 records have 1 value. | Format |
+| T044 | INFO | T043 did not run, because the EOS module has no INCON count in the sources used here (EOS7C, EOS7CA, TMVOC, EOS7C-ECBM, T2Well-ECO2N, EOS9nT), or because MULTI sets NKIN to a number other than NK. Reported once, and only for decks with INCON records. | Judgment call |
 
 The judgment calls:
 
 - **T011.** ROCKS defines the rock types that ELEME refers to. Treating a deck without ROCKS as
   an error is this tool's choice. Such a deck also gets one T032 for each element that names a
   rock type.
-- **T031 and T040** report a check that did not run, not a fault in the deck.
+- **T031, T040 and T044** report a check that did not run, not a fault in the deck.
 - **T042** carries a geothermal assumption: it treats EOS1, EOS2 and EWASG as the expected
   modules. TOUGH3 is also used for CO2 storage, vadose-zone and waste studies, where other
   modules are the right choice, so T042 is off unless you pass `--profile geothermal`.
 
-T043 takes the expected counts from toughio 1.15.1's EOS table (the default number of
-equations, NEQ, for each module). It does not read the deck's MULTI block.
+T041 also accepts the three modules that the TOUGH3 page names as licensed separately, outside
+its module table. It does not accept ECO2N_V2, a name toughio uses that is not on the page; pass
+ECO2N instead.
+
+How T043 counts: an INCON record gives the primary variables of one element, and there are
+NK + 1 of them (TOUGH2 guide, Eq. 4, p. 11). Setting NEQ = NK in MULTI, which leaves out the
+energy balance, does not change the count: the last primary variable must then be temperature,
+and it is still given (TOUGH2 guide, pp. 15-16; EOS addenda, p. 33). A deck without MULTI runs
+with the module's defaults (TOUGH2 guide, p. 162), so T043 then uses the default NK from the
+module's summary table. EOS9 has a single primary variable, water pressure or water saturation
+(EOS addenda, Table 10, p. 109).
 
 ## What it does not do
 
@@ -96,8 +109,8 @@ equations, NEQ, for each module). It does not read the deck's MULTI block.
 
 ## Known limits
 
-The first two were noted in the code at source commit 6f5426e. The other three were found
-while preparing this release.
+The first two were noted in the code at source commit 6f5426e. The others were found while
+preparing this release.
 
 1. **Connection names are split by width.** toughio keys each CONNE record by its two element
    names written together. The tool splits that key at the length of the first element name,
@@ -113,12 +126,41 @@ while preparing this release.
    MOP columns (column 17 onward), for example `     100` after an editor trims trailing
    blanks. The tool then exits 2. The example decks set MOP(16), so their PARAM.1 records reach
    those columns.
-4. **Rock types given by number.** An ELEME record can name its rock type by its position in
-   ROCKS instead of by name. T032 does not resolve these numbers and reports them as unknown
-   rock types.
-5. **EOS modules missing from toughio's table.** T041 knows only the modules listed under
-   Checks. TMVOC is a TOUGH3 module, but toughio's table has no fixed equation count for it, so
-   `--eos TMVOC` reports T041.
+4. **MULTI with NKIN.** When a deck has a MULTI block, toughio 1.15.1 reads NK + 1 values for
+   each INCON record, even when MULTI sets NKIN, the number of components in the INCON data.
+   If those values would take more lines than the deck gives, as when an EOS7R run (NK = 5)
+   starts from EOS7 data (NKIN = 3), toughio cannot read the deck and the tool exits 2. When
+   toughio can read it, T044 says that the counts were not checked.
+5. **Rock type numbers.** The TOUGH2 guide describes a rock type number as three blanks
+   followed by two digits (p. 172). toughio reads any material field that holds one whole
+   number with blanks around it, such as `1    ` or `  123`, as a number, and T032 treats it as
+   a position in ROCKS.
+
+## Sources
+
+The TOUGH3 facts behind the checks come from these documents, all published by Lawrence
+Berkeley National Laboratory. Page numbers are the printed ones.
+
+- **TOUGH3 page**: <https://tough.lbl.gov/software/tough3/>, the table under
+  "Equation-of-State Modules", and the sentence after it that names EOS7C-ECBM, T2Well-ECO2N
+  and EOS9nT as licensed separately. T041's list.
+- **TOUGH2 guide**: K. Pruess, C. Oldenburg and G. Moridis, *TOUGH2 User's Guide, Version 2.0*,
+  LBNL-43134, 1999. NK + 1 primary variables: Eq. 4, p. 11. NEQ = NK: pp. 15-16. MULTI and
+  NKIN: p. 162. INCON: p. 169. ELEME rock type numbers: p. 172.
+- **EOS addenda**: *Some Equation of State Modules for TOUGH3*, listed as the TOUGH3 Addenda on
+  the TOUGH3 page. Summary tables: EOS1 p. 3, EOS2 p. 26, EOS3 p. 34, EOS4 p. 48, EOS5 p. 61
+  (its table is titled "Summary of EOS3"), EOS7 p. 69, EOS7R p. 80, EOS8 p. 99, EOS9 p. 109,
+  EWASG p. 127. Temperature in runs with NEQ = NK: p. 33.
+- **ECO2N guide**: K. Pruess, *ECO2N: A TOUGH2 Fluid Property Module for Mixtures of Water,
+  NaCl, and CO2*, LBNL-57952, 2005. Table 1, p. 6.
+- **ECO2M guide**: K. Pruess, *ECO2M: A TOUGH2 Fluid Property Module for Mixtures of Water,
+  NaCl, and CO2, Including Super- and Sub-Critical Conditions, and Phase Change Between Liquid
+  and Gaseous CO2*, LBNL-4590E, 2011, updated 2013. Default parameters: p. 6. Primary
+  variables: Table 2, p. 7.
+
+The TOUGH3 User's Guide (LBNL-2001093) could not be downloaded when these sources were
+collected in December 2026, so the record formats cited from the TOUGH2 guide were not checked
+against it.
 
 ## Examples
 
