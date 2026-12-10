@@ -166,3 +166,50 @@ def test_eos7r_deck_started_from_eos7_data(tmp_path):
     assert findings(tmp_path, text, "EOS7R") == ([], True)
     found, ok = findings(tmp_path, text.replace(f"\nA11 2\n{eos7}\n", "\nA11 2\n"), "EOS7R")
     assert found == [("T043", "error", "A11 2")] and not ok
+
+
+# Fortran reads only the fields that hold values: INCON.2 is format 4E20.14, with as many values
+# as there are primary variables (p. 169).
+
+VALUES = "            101300.0                10.3                15.0"
+MULTI = ("MULTI----1----*----2----*----3----*----4----*----5----*----6----*----7----*----8\n"
+         "    2    3    2    6\n")
+
+
+def test_text_in_unused_incon_columns(tmp_path):
+    """Text from column 61 of each record that holds EOS3's three values."""
+    text = VALID.replace(f"{VALUES}\n", f"{VALUES}unused columns\n")
+    assert text.count("unused columns") == 2
+    assert findings(tmp_path, text) == ([], True)
+    # Without --eos, MULTI's NK + 1 = 3 counts the records, and each record's first field is
+    # checked; without MULTI too, records are taken while their first field is a number.
+    assert findings(tmp_path, text, None) == ([("T040", "warning", None)], True)
+    no_multi = edited((MULTI, ""), text=text)
+    assert findings(tmp_path, no_multi, None) == ([("T040", "warning", None)], True)
+
+
+def test_text_in_the_unused_part_of_a_last_record(tmp_path):
+    """EOS7R with NK = 5 has six primary variables (EOS addenda, p. 80): two records, the second
+    holding two values, so its columns 41-80 are not read."""
+    first = "            100000.0                 0.1                 0.0                 0.0"
+    second = "                 0.0                20.0"
+    text = edited(("    2    3    2    6\n", "    5    6    2    8\n"))
+    text = text.replace(f"{VALUES}\n", f"{first}\n{second}not read by TOUGH\n")
+    assert findings(tmp_path, text, "EOS7R") == ([], True)
+    found, ok = findings(tmp_path, text.replace("not read by TOUGH", ""), "EOS7R")
+    assert (found, ok) == ([], True)
+
+
+def test_text_in_a_field_that_holds_a_value(tmp_path):
+    text = VALID.replace(VALUES, f"{VALUES[:40]}                text", 1)
+    found, ok = findings(tmp_path, text)
+    assert ("T043", "error", "A11 1") in found and not ok
+
+
+def test_a_count_from_multi_alone_checks_only_the_first_field(tmp_path):
+    """MULTI's NK + 1 is two here, but EOS9 has one primary variable (EOS addenda, Table 10,
+    p. 109): without --eos, only the first field of each record is checked."""
+    text = edited(("    2    3    2    6\n", "    1    1    1    6\n"))
+    text = text.replace(VALUES, "            101300.0a note in columns 21-40")
+    assert findings(tmp_path, text, None) == ([("T040", "warning", None)], True)
+    assert findings(tmp_path, text, "EOS9") == ([], True)

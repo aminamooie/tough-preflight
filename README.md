@@ -96,6 +96,14 @@ numbers of the TOUGH2 guide):
   initial conditions in INCON (p. 169). The code number in the last two characters of each
   element name steps by NADD, or in CONNE by NAD1 and NAD2, and every element name that a
   record stands for is checked.
+- INCON gives each element's primary variables in format 4E20.14, four to a record
+  (pp. 168-169), and Fortran reads only as many fields as there are values. So only those
+  fields must hold numbers: with three primary variables, columns 61-80 are not read, and text
+  there does not count. Where `--eos` does not give the number of primary variables (see T043
+  and T044), MULTI's NK + 1, or NKIN + 1, gives the number of records, and only the first
+  field of each record must be a number, because a module can have another number of primary
+  variables (EOS9 has one). Without MULTI either, an element's records run until one whose
+  first field is not a number.
 - When MULTI sets NKIN, the "number of mass components in INCON data (default is NKIN = NK)"
   (p. 162), the initial conditions in PARAM, INDOM and INCON hold NKIN + 1 primary variables
   (pp. 162 and 168). toughio 1.15.1 reads NK + 1 there, so the tool reads INCON itself and has

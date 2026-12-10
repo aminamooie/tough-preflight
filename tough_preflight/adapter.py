@@ -67,12 +67,12 @@ def _fortran_int(field: str) -> int | None:
     return int(digits) if _FORTRAN_INT.fullmatch(digits) else None
 
 
-def _variables_record(record: str) -> bool:
-    """Whether a record reads as four E20.14 reals, as INCON.2 does (TOUGH2 guide, p. 169).
-
-    A blank field reads as zero, so a blank record reads too.
+def _variables_record(record: str, fields: int) -> bool:
+    """Whether the first `fields` fields of a record read as E20.14 reals, as INCON.2 is read
+    (TOUGH2 guide, p. 169). Fortran reads only as many fields as it has values for, so the rest
+    of the record is not looked at. A blank field reads as zero, so a blank record reads too.
     """
-    for start in range(0, RECORD_LENGTH, 20):
+    for start in range(0, 20 * fields, 20):
         field = record[start:start + 20].replace(" ", "")
         if field and not _FORTRAN_REAL.fullmatch(field) \
                 and field.lstrip("+-").upper() not in ("INF", "INFINITY", "NAN"):
@@ -225,15 +225,24 @@ def _load(path: str | Path, what: str, titled: bool) -> _File:
 
 
 def _read_incon(records: list[str], start: int, end: int, name_length: int | None,
-                n_variables: int | None) -> tuple[list[InitialCondition], list[SequenceIssue]]:
+                n_variables: int | None,
+                from_module: bool) -> tuple[list[InitialCondition], list[SequenceIssue]]:
     """INCON's elements, from the record after the keyword to the record that ends the block.
 
     Each element has an INCON.1 record, then its primary variables in format 4E20.14, so four
     to a record (TOUGH2 guide, pp. 168-169). "A blank record closes the INCON data block", as
-    does a record starting with +++ (pp. 169 and 176). The first record after INCON.1 is always
-    taken as INCON.2, a blank one reading as zeros. When the number of primary variables is
-    known, as many records are taken as they need; when it is not, the records of reals up to
-    the next INCON.1 or blank record.
+    does a record starting with +++ (pp. 169 and 176). The first record after INCON.1 is taken
+    as INCON.2 even when it is blank, as a blank record reads as zeros. When the number of
+    primary variables is known, as many records are taken as they need; when it is not, the
+    records whose first field is a number, up to the next INCON.1 or blank record.
+
+    Fortran reads as many fields as there are values, and no more, so only those fields must
+    read as numbers, and the rest of each record is not looked at. When the EOS module gives the
+    number of primary variables (from_module), those are the fields that hold them, the last
+    record perhaps only partly used. Otherwise only the first field is checked, which every
+    record of primary variables has: MULTI's NK + 1, or NKIN + 1, is then used only to count
+    records, as a module can have another number of primary variables (EOS9 has one; EOS
+    addenda, Table 10, p. 109).
     """
     needed = -(-n_variables // 4) if n_variables else None
     limit = needed or len(records)
@@ -254,8 +263,9 @@ def _read_incon(records: list[str], start: int, end: int, name_length: int | Non
         while i < end and found < limit:
             record = records[i]
             blank = not record.strip()
+            fields = min(4, n_variables - 4 * found) if from_module and n_variables else 1
             if (blank and needed is None and found) or record.startswith("+++") \
-                    or keyword_at(record) or not _variables_record(record):
+                    or keyword_at(record) or not _variables_record(record, fields):
                 break
             found, blank_last, i = found + 1, blank, i + 1
         if blank_last and (i >= end or keyword_at(records[i])):
@@ -312,15 +322,18 @@ def _generators(parsed: dict, issues: list[SequenceIssue]) -> list[Generator]:
     return out
 
 
-def _incon_variables(eos: str | None, nk: int | None, nkin: int | None) -> int | None:
-    """How many primary variables each INCON element has, when the module or MULTI says."""
+def _incon_variables(eos: str | None, nk: int | None,
+                     nkin: int | None) -> tuple[int | None, bool]:
+    """How many primary variables each INCON element has, and whether that is the EOS module's
+    number (T043's count) rather than MULTI's NK + 1 or NKIN + 1 alone. None when neither says.
+    """
     if eos and SCHEMA.is_known_eos(eos):
         count = SCHEMA.incon_variable_count(eos, nk, nkin)
         if count is not None:
-            return count
+            return count, True
     if nkin or nk:
-        return (nkin or nk) + 1
-    return None
+        return (nkin or nk) + 1, False
+    return None, False
 
 
 def load_deck(path: str | Path, eos: str | None = None,
@@ -345,8 +358,9 @@ def load_deck(path: str | Path, eos: str | None = None,
     initial_conditions: list[InitialCondition] = []
     if "INCON" in starts:
         end = terminator - 1 if terminator else len(deck.records)
+        count, from_module = _incon_variables(eos, nk, nkin)
         initial_conditions, incon_issues = _read_incon(
-            deck.records, starts["INCON"], end, name_length, _incon_variables(eos, nk, nkin))
+            deck.records, starts["INCON"], end, name_length, count, from_module)
         issues += incon_issues
     return Deck(
         title_record=deck.first_line,
