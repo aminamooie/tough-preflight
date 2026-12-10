@@ -28,6 +28,7 @@ toughio can read as a number where the guide reads a name (p. 172; _material).
 When toughio cannot parse a line, the file is not read, and LoadError says that the line may be
 input that TOUGH accepts but toughio does not read (README, known limit 5).
 """
+
 from __future__ import annotations
 
 import io
@@ -36,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import toughio
-import toughio._io.input.tough._read as _toughio_read     # private: see _read_toughio
+import toughio._io.input.tough._read as _toughio_read  # private: see _read_toughio
 from toughio._helpers import FileIterator as _FileIterator  # private: see _read_toughio
 
 from .blockscan import KNOWN_BLOCKS, TERMINATORS, keyword_at
@@ -46,10 +47,14 @@ from .schema import SCHEMA
 
 try:
     from toughio._exceptions import ReadError as _ToughioReadError
-except ImportError:  # pragma: no cover — guards against toughio moving this private module
+except (
+    ImportError
+):  # pragma: no cover — guards against toughio moving this private module
     _ToughioReadError = None  # type: ignore[assignment,misc]
 
-_READ_ERRORS = (OSError, ValueError) + ((_ToughioReadError,) if _ToughioReadError else ())
+_READ_ERRORS = (OSError, ValueError) + (
+    (_ToughioReadError,) if _ToughioReadError else ()
+)
 
 RECORD_LENGTH = 80
 # The widths of NSEQ and NADD in INCON.1, by name length, as toughio 1.15.1 reads them. For
@@ -62,10 +67,14 @@ _MATERIAL_COLUMNS = slice(15, 20)
 # real is 1.5, 1.5E3, 1.5D3, or 1.5+3 (an exponent without its letter), each with an optional
 # sign.
 _FORTRAN_INT = re.compile(r"[+-]?[0-9]+")
-_FORTRAN_REAL = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([EeDdQq][+-]?[0-9]+|[+-][0-9]+)?")
+_FORTRAN_REAL = re.compile(
+    r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([EeDdQq][+-]?[0-9]+|[+-][0-9]+)?"
+)
 # Added to toughio's "failed to parse line N." (README, known limit 5).
-_PARSE_FAILURE_NOTE = ("The line may be malformed, or it may be input that TOUGH accepts but "
-                       "toughio does not read (README, known limit 5).")
+_PARSE_FAILURE_NOTE = (
+    "The line may be malformed, or it may be input that TOUGH accepts but "
+    "toughio does not read (README, known limit 5)."
+)
 
 
 class LoadError(Exception):
@@ -86,9 +95,12 @@ def _variables_record(record: str, fields: int) -> bool:
     of the record is not looked at. A blank field reads as zero, so a blank record reads too.
     """
     for start in range(0, 20 * fields, 20):
-        field = record[start:start + 20].replace(" ", "")
-        if field and not _FORTRAN_REAL.fullmatch(field) \
-                and field.lstrip("+-").upper() not in ("INF", "INFINITY", "NAN"):
+        field = record[start : start + 20].replace(" ", "")
+        if (
+            field
+            and not _FORTRAN_REAL.fullmatch(field)
+            and field.lstrip("+-").upper() not in ("INF", "INFINITY", "NAN")
+        ):
             return False
     return True
 
@@ -128,7 +140,7 @@ def _nad_defaults(records: list[str], start: int | None) -> list[str]:
     while i < len(out) and out[i].strip() and not out[i].startswith("+++"):
         nad = _fortran_int(out[i][5:10])
         if nad is None:
-            break                       # toughio cannot read this NAD either, and says so
+            break  # toughio cannot read this NAD either, and says so
         if nad < 0:
             out[i] = out[i][:5] + " " * 5 + out[i][10:]
         i += 1 + (nad >= 1) + 2 * (nad >= 2)
@@ -147,7 +159,9 @@ def _name_length(record: str) -> int:
 @dataclass
 class _Reading:
     parsed: dict | None
-    between: list[tuple[int, str]]   # (line number, record) for each record read between blocks
+    between: list[
+        tuple[int, str]
+    ]  # (line number, record) for each record read between blocks
     error: Exception | None
 
 
@@ -191,14 +205,24 @@ def _read_toughio(records: list[str], n_variables: int | None) -> _Reading:
     def read_indom_without_values(f, n_variables, eos=None):
         return {"rocks": {}}, read_indom(f, n_variables, eos)[1]
 
-    blocks = sorted(KNOWN_BLOCKS - {"INCON"}) + ["ENDCY"]     # INCON is read by _read_incon
-    text = "".join(("" if record.startswith("+++") else record) + "\n" for record in records)
+    blocks = sorted(KNOWN_BLOCKS - {"INCON"}) + [
+        "ENDCY"
+    ]  # INCON is read by _read_incon
+    text = "".join(
+        ("" if record.startswith("+++") else record) + "\n" for record in records
+    )
     original = _toughio_read.FileIterator
     _toughio_read.FileIterator = Recorder
     _toughio_read._read_indom = read_indom_without_values
     try:
-        parsed = dict(toughio.read_input(io.StringIO(text), file_format="tough", blocks=blocks,
-                                         n_variables=n_variables))
+        parsed = dict(
+            toughio.read_input(
+                io.StringIO(text),
+                file_format="tough",
+                blocks=blocks,
+                n_variables=n_variables,
+            )
+        )
         error = None
     except _READ_ERRORS as e:
         parsed, error = None, e
@@ -210,9 +234,11 @@ def _read_toughio(records: list[str], n_variables: int | None) -> _Reading:
 
 @dataclass
 class _Structure:
-    starts: dict[str, int]          # block keyword -> line number of the record that starts it
-    terminator: int | None          # line number of the first ENDCY or ENDFI that starts a block
-    multi: tuple[int, int] | None   # NK and NKIN from MULTI.1
+    starts: dict[str, int]  # block keyword -> line number of the record that starts it
+    terminator: (
+        int | None
+    )  # line number of the first ENDCY or ENDFI that starts a block
+    multi: tuple[int, int] | None  # NK and NKIN from MULTI.1
 
 
 def _structure(reading: _Reading, records: list[str], first: int) -> _Structure:
@@ -220,13 +246,13 @@ def _structure(reading: _Reading, records: list[str], first: int) -> _Structure:
     terminator = None
     for line_number, record in reading.between:
         if line_number < first:
-            continue                                # the title
+            continue  # the title
         keyword = keyword_at(record)
         if keyword in TERMINATORS:
             terminator = line_number
             break
         if keyword is not None and keyword not in starts:
-            starts[keyword] = line_number           # toughio reads a keyword's first block only
+            starts[keyword] = line_number  # toughio reads a keyword's first block only
     multi = None
     if starts.get("MULTI", len(records)) < len(records):
         # "The keyword MULTI is followed by a single data record", format (5I5): NK, NEQ, NPH,
@@ -249,6 +275,7 @@ class _File:
 def _load(path: str | Path, what: str, titled: bool) -> _File:
     """Read one file, deck or MESH. Raises LoadError naming the file, as the caller gave it,
     and the reason."""
+
     def fail(reason: str) -> LoadError:
         return LoadError(f"could not load {what} '{path}': {reason}")
 
@@ -262,14 +289,17 @@ def _load(path: str | Path, what: str, titled: bool) -> _File:
         raise fail(reason(e)) from e
     if not text.strip():
         raise fail("the file has only blank lines" if text else "the file is empty")
-    lines = text.split("\n")            # line ends only, as toughio and Fortran count records
+    lines = text.split("\n")  # line ends only, as toughio and Fortran count records
     if lines[-1] == "":
         lines.pop()
     first = 2 if titled else 1
-    if not any(keyword_at(line) for line in lines[first - 1:]):
-        raise fail("no line after the title starts with a block keyword such as ROCKS, ELEME "
-                   "or ENDCY" if titled else
-                   "no line starts with a block keyword such as ROCKS, ELEME or ENDCY")
+    if not any(keyword_at(line) for line in lines[first - 1 :]):
+        raise fail(
+            "no line after the title starts with a block keyword such as ROCKS, ELEME "
+            "or ENDCY"
+            if titled
+            else "no line starts with a block keyword such as ROCKS, ELEME or ENDCY"
+        )
     records = [line.ljust(RECORD_LENGTH) for line in lines]
     if titled:
         records[0] = " " * RECORD_LENGTH
@@ -293,21 +323,39 @@ def _load(path: str | Path, what: str, titled: bool) -> _File:
         structure = _structure(reading, records, first)
     if reading.error is not None:
         why = reason(reading.error)
-        nkin_note = (f"MULTI sets NKIN = {n_variables - 1}, so PARAM.4 and INDOM were read with "
-                     f"NKIN + 1 = {n_variables} primary variables" if n_variables else "")
-        if _ToughioReadError is not None and isinstance(reading.error, _ToughioReadError):
+        nkin_note = (
+            f"MULTI sets NKIN = {n_variables - 1}, so PARAM.4 and INDOM were read with "
+            f"NKIN + 1 = {n_variables} primary variables"
+            if n_variables
+            else ""
+        )
+        if _ToughioReadError is not None and isinstance(
+            reading.error, _ToughioReadError
+        ):
             # toughio's message: "failed to parse line N."
-            why = " ".join(part for part in (f"toughio {why}", nkin_note and f"{nkin_note}.",
-                                             _PARSE_FAILURE_NOTE) if part)
+            why = " ".join(
+                part
+                for part in (
+                    f"toughio {why}",
+                    nkin_note and f"{nkin_note}.",
+                    _PARSE_FAILURE_NOTE,
+                )
+                if part
+            )
         elif nkin_note:
             why += f" ({nkin_note})"
         raise fail(why) from reading.error
     return _File(lines[0], records, reading.parsed or {}, structure)
 
 
-def _read_incon(records: list[str], start: int, end: int, name_length: int | None,
-                n_variables: int | None,
-                from_module: bool) -> tuple[list[InitialCondition], list[SequenceIssue]]:
+def _read_incon(
+    records: list[str],
+    start: int,
+    end: int,
+    name_length: int | None,
+    n_variables: int | None,
+    from_module: bool,
+) -> tuple[list[InitialCondition], list[SequenceIssue]]:
     """INCON's elements, from the record after the keyword to the record that ends the block.
 
     Each element has an INCON.1 record, then its primary variables in format 4E20.14, so four
@@ -337,20 +385,31 @@ def _read_incon(records: list[str], start: int, end: int, name_length: int | Non
         name_length = name_length or _name_length(record)
         name = record[:name_length]
         width_1, width_2 = _INCON_SEQUENCE_FIELDS.get(name_length, (5, 5))
-        nseq = _fortran_int(record[name_length:name_length + width_1]) or 0
-        nadd = _fortran_int(record[name_length + width_1:name_length + width_1 + width_2]) or 0
+        nseq = _fortran_int(record[name_length : name_length + width_1]) or 0
+        nadd = (
+            _fortran_int(
+                record[name_length + width_1 : name_length + width_1 + width_2]
+            )
+            or 0
+        )
         i += 1
         found, blank_last = 0, False
         while i < end and found < limit:
             record = records[i]
             blank = not record.strip()
-            fields = min(4, n_variables - 4 * found) if from_module and n_variables else 1
-            if (blank and needed is None and found) or record.startswith("+++") \
-                    or keyword_at(record) or not _variables_record(record, fields):
+            fields = (
+                min(4, n_variables - 4 * found) if from_module and n_variables else 1
+            )
+            if (
+                (blank and needed is None and found)
+                or record.startswith("+++")
+                or keyword_at(record)
+                or not _variables_record(record, fields)
+            ):
                 break
             found, blank_last, i = found + 1, blank, i + 1
         if blank_last and (i >= end or keyword_at(records[i])):
-            found, i = found - 1, i - 1     # that blank record closed the block
+            found, i = found - 1, i - 1  # that blank record closed the block
         names, problem = expand(name, nseq, nadd)
         elements.append(InitialCondition(name, found if needed else None))
         elements += [InitialCondition(other) for other in names[1:]]
@@ -381,16 +440,21 @@ def _materials(file: _File) -> dict[str, str]:
         if not record.strip() or record.startswith("+++"):
             break
         name = f"{record[:length].strip():>{length}}"
-        fields[name.lstrip() if name.lstrip().isalpha() else name] = record[_MATERIAL_COLUMNS]
+        fields[name.lstrip() if name.lstrip().isalpha() else name] = record[
+            _MATERIAL_COLUMNS
+        ]
     return fields
 
 
-def _elements(parsed: dict, materials: dict[str, str],
-              issues: list[SequenceIssue]) -> list[Element]:
+def _elements(
+    parsed: dict, materials: dict[str, str], issues: list[SequenceIssue]
+) -> list[Element]:
     out: list[Element] = []
     for name, props in (parsed.get("elements") or {}).items():
         props = props or {}
-        rock = _material(materials[name]) if name in materials else props.get("material")
+        rock = (
+            _material(materials[name]) if name in materials else props.get("material")
+        )
         names, problem = expand(name, props.get("nseq"), props.get("nadd"))
         if problem:
             issues.append(SequenceIssue("ELEME", name, props.get("nseq") or 0, problem))
@@ -398,8 +462,9 @@ def _elements(parsed: dict, materials: dict[str, str],
     return out
 
 
-def _connections(parsed: dict, name_length: int,
-                 issues: list[SequenceIssue]) -> list[Connection]:
+def _connections(
+    parsed: dict, name_length: int, issues: list[SequenceIssue]
+) -> list[Connection]:
     # toughio keys each CONNE record by its two names written together (README, known limit 1).
     out: list[Connection] = []
     for key, props in (parsed.get("connections") or {}).items():
@@ -419,20 +484,23 @@ def _generators(parsed: dict, issues: list[SequenceIssue]) -> list[Generator]:
     for g in parsed.get("generators") or []:
         nseq = g.get("nseq") or 0
         if g.get("type") == "DELV":
-            nseq = 0        # NSEQ is "not applicable for TYPE = DELV" (TOUGH2 guide, p. 174)
+            nseq = 0  # NSEQ is "not applicable for TYPE = DELV" (TOUGH2 guide, p. 174)
         names, problem = expand(g["label"], nseq, g.get("nadd"))
         # Sink/source names step by NADS (p. 174). One that cannot step keeps its name: no
         # check uses these names.
         source = g.get("name") or ""
-        out += [Generator(name, step(source, k * (g.get("nads") or 0)) or source)
-                for k, name in enumerate(names)]
+        out += [
+            Generator(name, step(source, k * (g.get("nads") or 0)) or source)
+            for k, name in enumerate(names)
+        ]
         if problem:
             issues.append(SequenceIssue("GENER", g["label"], nseq, problem))
     return out
 
 
-def _incon_variables(eos: str | None, nk: int | None,
-                     nkin: int | None) -> tuple[int | None, bool]:
+def _incon_variables(
+    eos: str | None, nk: int | None, nkin: int | None
+) -> tuple[int | None, bool]:
     """How many primary variables each INCON element has, and whether that is the EOS module's
     number (T043's count) rather than MULTI's NK + 1 or NKIN + 1 alone. None when neither says.
     """
@@ -445,24 +513,31 @@ def _incon_variables(eos: str | None, nk: int | None,
     return None, False
 
 
-def load_deck(path: str | Path, eos: str | None = None,
-              mesh_path: str | Path | None = None) -> Deck:
+def load_deck(
+    path: str | Path, eos: str | None = None, mesh_path: str | Path | None = None
+) -> Deck:
     """Read a deck, and a MESH file if one is given. Raises LoadError naming the file."""
     if mesh_path is not None and str(mesh_path) == "":
         raise LoadError("could not load MESH file '': no file name was given")
     deck = _load(path, "deck", titled=True)
-    mesh = _load(mesh_path, "MESH file", titled=False) if mesh_path is not None else None
+    mesh = (
+        _load(mesh_path, "MESH file", titled=False) if mesh_path is not None else None
+    )
     mesh_parsed = mesh.parsed if mesh else {}
     # Names are as long as the first element's, in the deck or else in the MESH file; toughio
     # reads all of a file's names at one length (README, known limit 1).
-    first_names = [*(deck.parsed.get("elements") or {}), *(mesh_parsed.get("elements") or {})]
+    first_names = [
+        *(deck.parsed.get("elements") or {}),
+        *(mesh_parsed.get("elements") or {}),
+    ]
     name_length = len(first_names[0]) if first_names else None
     issues: list[SequenceIssue] = []
     elements = _elements(deck.parsed, _materials(deck), issues)
     if mesh:
         elements += _elements(mesh.parsed, _materials(mesh), issues)
-    connections = (_connections(deck.parsed, name_length or 5, issues)
-                   + _connections(mesh_parsed, name_length or 5, issues))
+    connections = _connections(deck.parsed, name_length or 5, issues) + _connections(
+        mesh_parsed, name_length or 5, issues
+    )
     generators = _generators(deck.parsed, issues)
     starts, terminator = deck.structure.starts, deck.structure.terminator
     nk, nkin = deck.structure.multi or (None, None)
@@ -472,7 +547,8 @@ def load_deck(path: str | Path, eos: str | None = None,
         end = terminator - 1 if terminator else len(deck.records)
         count, from_module = _incon_variables(eos, nk, nkin)
         initial_conditions, incon_issues = _read_incon(
-            deck.records, starts["INCON"], end, name_length, count, from_module)
+            deck.records, starts["INCON"], end, name_length, count, from_module
+        )
         issues += incon_issues
     return Deck(
         title_record=deck.first_line,
@@ -480,9 +556,13 @@ def load_deck(path: str | Path, eos: str | None = None,
         has_terminator=terminator is not None,
         has_start="START" in starts,
         eos=eos.upper() if isinstance(eos, str) else None,
-        multi_nk=nk, multi_nkin=nkin,
+        multi_nk=nk,
+        multi_nkin=nkin,
         rocks=list((deck.parsed.get("rocks") or {}).keys()),
-        elements=elements, connections=connections, generators=generators,
-        initial_conditions=initial_conditions, sequence_issues=issues,
+        elements=elements,
+        connections=connections,
+        generators=generators,
+        initial_conditions=initial_conditions,
+        sequence_issues=issues,
         uses_external_mesh="ELEME" not in starts,
     )

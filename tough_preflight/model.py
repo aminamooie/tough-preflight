@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 @dataclass
 class Element:
     name: str
-    rock: str | int | None = None   # an int is a position in ROCKS, counting from 1
+    rock: str | int | None = None  # an int is a position in ROCKS, counting from 1
 
 
 @dataclass
@@ -32,10 +32,11 @@ class InitialCondition:
 @dataclass
 class SequenceIssue:
     """A record with NSEQ > 0 whose names could not all be worked out (see names.expand)."""
-    block: str          # ELEME, CONNE, GENER or INCON
-    name: str           # the record's name, or its two names for CONNE
+
+    block: str  # ELEME, CONNE, GENER or INCON
+    name: str  # the record's name, or its two names for CONNE
     nseq: int
-    problem: str        # "no code number", "past 99" or "below 0"
+    problem: str  # "no code number", "past 99" or "below 0"
 
 
 @dataclass
@@ -48,8 +49,8 @@ class Deck:
     has_terminator: bool = False
     has_start: bool = False
     eos: str | None = None
-    multi_nk: int | None = None     # NK from the MULTI block, if the deck has one
-    multi_nkin: int | None = None   # NKIN from the MULTI block, if given
+    multi_nk: int | None = None  # NK from the MULTI block, if the deck has one
+    multi_nkin: int | None = None  # NKIN from the MULTI block, if given
     rocks: list[str] = field(default_factory=list)
     elements: list[Element] = field(default_factory=list)
     connections: list[Connection] = field(default_factory=list)

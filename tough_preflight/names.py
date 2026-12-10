@@ -6,9 +6,10 @@ stands for NSEQ more elements, whose code numbers step by NADD, and "the maximum
 number NE + NSEQ*NADD is <= 99". CONNE (p. 173), GENER (p. 174) and INCON (p. 169) records step
 their element names the same way, by NAD1 and NAD2, NADD, and NADD.
 """
+
 from __future__ import annotations
 
-NAME_LENGTH = 5     # A3, I2
+NAME_LENGTH = 5  # A3, I2
 
 
 def code_number(name: str) -> int | None:
@@ -44,7 +45,9 @@ def step(name: str, increment: int) -> str | None:
     return f"{name[:3]}{number + increment:2d}"
 
 
-def expand(name: str, nseq: int | None, nadd: int | None) -> tuple[list[str], str | None]:
+def expand(
+    name: str, nseq: int | None, nadd: int | None
+) -> tuple[list[str], str | None]:
     """The names a record stands for: its own, then NSEQ more, each NADD past the one before.
 
     Returns the names and a problem: None; "no code number" when NSEQ > 0 but the name cannot

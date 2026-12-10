@@ -3,8 +3,9 @@ from tough_preflight.findings import Severity, Finding, ValidationReport
 
 
 def test_ok_false_with_error():
-    r = ValidationReport([Finding("T001", Severity.ERROR, "x"),
-                          Finding("T002", Severity.WARNING, "y")])
+    r = ValidationReport(
+        [Finding("T001", Severity.ERROR, "x"), Finding("T002", Severity.WARNING, "y")]
+    )
     assert r.ok is False
     assert r.by_severity(Severity.WARNING) == [Finding("T002", Severity.WARNING, "y")]
 

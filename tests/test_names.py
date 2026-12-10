@@ -1,14 +1,27 @@
 """Code names and NSEQ sequences (TOUGH2 guide, pp. 169 and 172-174)."""
+
 from __future__ import annotations
 import pytest
 from tough_preflight.names import code_number, expand, name_key, step
 
 
-@pytest.mark.parametrize(("name", "number"), [
-    ("A11 1", 1), ("A1101", 1), ("A1110", 10), ("A11 0", 0), ("A11  ", 0), ("A1199", 99),
-    ("A11-1", -1), ("A11AB", None), ("AAA011", None), ("A1", None),
-    ("A11²1", None), ("A11 ٢", None),     # digits that are not 0-9
-])
+@pytest.mark.parametrize(
+    ("name", "number"),
+    [
+        ("A11 1", 1),
+        ("A1101", 1),
+        ("A1110", 10),
+        ("A11 0", 0),
+        ("A11  ", 0),
+        ("A1199", 99),
+        ("A11-1", -1),
+        ("A11AB", None),
+        ("AAA011", None),
+        ("A1", None),
+        ("A11²1", None),
+        ("A11 ٢", None),  # digits that are not 0-9
+    ],
+)
 def test_code_number_reads_the_i2_field(name, number):
     assert code_number(name) == number
 

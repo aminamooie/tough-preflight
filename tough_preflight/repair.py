@@ -16,7 +16,9 @@ def repair_terminator(in_path: str | Path, out_path: str | Path) -> bool:
     """
     deck = load_deck(in_path)
     if Path(out_path).exists() and os.path.samefile(in_path, out_path):
-        raise ValueError(f"'{out_path}' is the input file '{in_path}'; give another output path")
+        raise ValueError(
+            f"'{out_path}' is the input file '{in_path}'; give another output path"
+        )
     data = Path(in_path).read_bytes()
     if deck.has_terminator:
         Path(out_path).write_bytes(data)

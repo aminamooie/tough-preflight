@@ -8,15 +8,33 @@ printed ones):
   TOUGH3 Addenda on the TOUGH3 page).
 - ECO2N guide: LBNL-57952 (2005). ECO2M guide: LBNL-4590E (2011, updated 2013).
 """
+
 from __future__ import annotations
 
 # T041. The modules in the TOUGH3 page's table, plus the three that the page says are
 # licensed separately: EOS7C-ECBM, T2Well-ECO2N and EOS9nT.
-LBNL_EOS = frozenset({
-    "eos1", "eos2", "eos3", "eos4", "eos5", "eos7", "eos7r", "eos7c", "eos7ca", "eos8",
-    "eos9", "ewasg", "eco2n", "eco2m", "tmvoc",
-    "eos7c-ecbm", "t2well-eco2n", "eos9nt",
-})
+LBNL_EOS = frozenset(
+    {
+        "eos1",
+        "eos2",
+        "eos3",
+        "eos4",
+        "eos5",
+        "eos7",
+        "eos7r",
+        "eos7c",
+        "eos7ca",
+        "eos8",
+        "eos9",
+        "ewasg",
+        "eco2n",
+        "eco2m",
+        "tmvoc",
+        "eos7c-ecbm",
+        "t2well-eco2n",
+        "eos9nt",
+    }
+)
 
 # T041 also accepts the names in toughio's table of EOS modules that are not in LBNL_EOS
 # (toughio 1.15.1, toughio/_io/input/tough/_common.py, the `eos` dict, lines 304-318).
@@ -32,14 +50,14 @@ KNOWN_EOS = LBNL_EOS | TOUGHIO_ONLY_EOS
 # temperature, and it is still given (TOUGH2 guide, pp. 15-16; EOS addenda, p. 33). A MULTI
 # block replaces the default NK, and its NKIN the number in INCON (TOUGH2 guide, p. 162).
 DEFAULT_NK: dict[str, int] = {
-    "eos1": 1,   # EOS addenda, Table 1, p. 3
-    "eos2": 2,   # EOS addenda, Table 5, p. 26
-    "eos3": 2,   # EOS addenda, Table 6, p. 34
-    "eos4": 2,   # EOS addenda, Table 7, p. 48
-    "eos5": 2,   # EOS addenda, Table 2, p. 61 (the table is titled "Summary of EOS3")
-    "eos7": 3,   # EOS addenda, Table 8, p. 69
+    "eos1": 1,  # EOS addenda, Table 1, p. 3
+    "eos2": 2,  # EOS addenda, Table 5, p. 26
+    "eos3": 2,  # EOS addenda, Table 6, p. 34
+    "eos4": 2,  # EOS addenda, Table 7, p. 48
+    "eos5": 2,  # EOS addenda, Table 2, p. 61 (the table is titled "Summary of EOS3")
+    "eos7": 3,  # EOS addenda, Table 8, p. 69
     "eos7r": 5,  # EOS addenda, Table 9, p. 80
-    "eos8": 3,   # EOS addenda, Table 1, p. 99
+    "eos8": 3,  # EOS addenda, Table 1, p. 99
     "ewasg": 3,  # EOS addenda, Table 1, p. 127
     "eco2n": 3,  # ECO2N guide, Table 1, p. 6
     "eco2m": 3,  # ECO2M guide, p. 6, and Table 2, p. 7
@@ -59,8 +77,9 @@ class ToughSchema:
     def is_geothermal_eos(self, name: str) -> bool:
         return name.lower() in GEOTHERMAL_EOS
 
-    def incon_variable_count(self, name: str, nk: int | None = None,
-                             nkin: int | None = None) -> int | None:
+    def incon_variable_count(
+        self, name: str, nk: int | None = None, nkin: int | None = None
+    ) -> int | None:
         """How many primary variables INCON gives each element, or None if not known here.
 
         nk and nkin are NK and NKIN from the deck's MULTI block, when it has one. NKIN is the

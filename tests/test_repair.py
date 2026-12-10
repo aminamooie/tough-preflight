@@ -81,7 +81,9 @@ def test_a_file_that_is_not_a_deck_is_not_changed(tmp_path: Path):
     src = tmp_path / "notes.txt"
     src.write_text("Some notes about a run.\n")
     out = tmp_path / "notes.fixed"
-    with pytest.raises(LoadError, match="no line after the title starts with a block keyword"):
+    with pytest.raises(
+        LoadError, match="no line after the title starts with a block keyword"
+    ):
         repair_terminator(src, out)
     assert not out.exists()
 

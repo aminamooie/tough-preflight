@@ -11,7 +11,12 @@ Rule = Callable[[Deck], list[Finding]]
 
 # Run on every deck.
 RULES: list[Rule] = [
-    check_structure, check_ordering, check_crossref, check_sequences, check_eos]
+    check_structure,
+    check_ordering,
+    check_crossref,
+    check_sequences,
+    check_eos,
+]
 
 # Opt-in rule sets, chosen by name (CLI: --profile NAME). Each holds judgment calls
 # that suit some studies and not others, so none of them runs by default.

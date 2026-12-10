@@ -7,9 +7,14 @@ from ..names import name_key
 def check_crossref(deck: Deck) -> list[Finding]:
     out: list[Finding] = []
     if deck.uses_external_mesh and not deck.elements:
-        return [Finding("T031", Severity.WARNING,
-                        "external MESH not loaded; cross-references unresolved",
-                        suggestion="pass --mesh to validate element references")]
+        return [
+            Finding(
+                "T031",
+                Severity.WARNING,
+                "external MESH not loaded; cross-references unresolved",
+                suggestion="pass --mesh to validate element references",
+            )
+        ]
     # Names are compared by EL and the number NE, as the format reads them (A3, I2; TOUGH2
     # guide, p. 172), so "A1101" and "A11 1" name the same element.
     defined = {name_key(e.name) for e in deck.elements}
@@ -29,17 +34,27 @@ def check_crossref(deck: Deck) -> list[Finding]:
         if blk == "INCON" and not deck.has_start:
             # Format: "Without START, there must be a one-to-one correspondence between the
             # data in blocks ELEME and INCON" (TOUGH2 guide, p. 162; also p. 21).
-            out.append(Finding("T033", Severity.ERROR,
-                               f"INCON names element '{name}', which is not in ELEME/MESH; "
-                               f"without START, INCON and ELEME must correspond one to one "
-                               f"(TOUGH2 guide, p. 162)",
-                               location=name))
+            out.append(
+                Finding(
+                    "T033",
+                    Severity.ERROR,
+                    f"INCON names element '{name}', which is not in ELEME/MESH; "
+                    f"without START, INCON and ELEME must correspond one to one "
+                    f"(TOUGH2 guide, p. 162)",
+                    location=name,
+                )
+            )
         else:
             # A judgment call: the guide does not say what TOUGH does with such a record.
-            out.append(Finding("T030", Severity.WARNING,
-                               f"{blk} references element '{name}' not in ELEME/MESH; the guide "
-                               f"does not say what TOUGH does with such a record",
-                               location=name))
+            out.append(
+                Finding(
+                    "T030",
+                    Severity.WARNING,
+                    f"{blk} references element '{name}' not in ELEME/MESH; the guide "
+                    f"does not say what TOUGH does with such a record",
+                    location=name,
+                )
+            )
     rockset = set(deck.rocks)
     for e in deck.elements:
         if e.rock is None:
@@ -48,25 +63,40 @@ def check_crossref(deck: Deck) -> list[Finding]:
             # the simulation will stop running" (EOS addenda, p. 89). The TOUGH2 guide v2.0
             # instead assigned such an element to the first ROCKS domain (p. 172); this tool
             # checks TOUGH3 decks.
-            out.append(Finding("T032", Severity.ERROR,
-                               f"element '{e.name}' has a blank rock type, which stops TOUGH3 "
-                               f"(EOS addenda, p. 89); TOUGH2 v2.0 gave it the first ROCKS "
-                               f"entry (TOUGH2 guide, p. 172)",
-                               suggestion="give the element a rock type from ROCKS",
-                               location=e.name))
+            out.append(
+                Finding(
+                    "T032",
+                    Severity.ERROR,
+                    f"element '{e.name}' has a blank rock type, which stops TOUGH3 "
+                    f"(EOS addenda, p. 89); TOUGH2 v2.0 gave it the first ROCKS "
+                    f"entry (TOUGH2 guide, p. 172)",
+                    suggestion="give the element a rock type from ROCKS",
+                    location=e.name,
+                )
+            )
         elif isinstance(e.rock, int):
             # MA1/MA2 read as a number only where "the first three characters are blanks and
             # the last two characters are numbers", and the number is then "the sequence number
             # of the domain as entered in ROCKS" (TOUGH2 guide, p. 172; adapter._material).
             if not 1 <= e.rock <= len(deck.rocks):
-                out.append(Finding("T032", Severity.ERROR,
-                                   f"element '{e.name}' uses rock type number {e.rock}; "
-                                   f"ROCKS has {len(deck.rocks)}",
-                                   location=e.name))
+                out.append(
+                    Finding(
+                        "T032",
+                        Severity.ERROR,
+                        f"element '{e.name}' uses rock type number {e.rock}; "
+                        f"ROCKS has {len(deck.rocks)}",
+                        location=e.name,
+                    )
+                )
         elif e.rock not in rockset:
-            out.append(Finding("T032", Severity.ERROR,
-                               f"element '{e.name}' uses material '{e.rock}' not in ROCKS",
-                               location=e.name))
+            out.append(
+                Finding(
+                    "T032",
+                    Severity.ERROR,
+                    f"element '{e.name}' uses material '{e.rock}' not in ROCKS",
+                    location=e.name,
+                )
+            )
     return out
 
 
@@ -82,22 +112,37 @@ def check_sequences(deck: Deck) -> list[Finding]:
     out: list[Finding] = []
     for s in deck.sequence_issues:
         if s.block == "ELEME" and s.problem == "past 99":
-            out.append(Finding("T034", Severity.ERROR,
-                               f"ELEME record '{s.name}' has NSEQ = {s.nseq}, which takes its "
-                               f"code numbers past 99, the most the guide allows (TOUGH2 guide, "
-                               f"p. 172)",
-                               location=s.name))
+            out.append(
+                Finding(
+                    "T034",
+                    Severity.ERROR,
+                    f"ELEME record '{s.name}' has NSEQ = {s.nseq}, which takes its "
+                    f"code numbers past 99, the most the guide allows (TOUGH2 guide, "
+                    f"p. 172)",
+                    location=s.name,
+                )
+            )
         elif s.problem == "no code number":
-            out.append(Finding("T035", Severity.WARNING,
-                               f"{s.block} record '{s.name}' has NSEQ = {s.nseq}, but its name "
-                               f"is not three characters and a two-digit code number; the "
-                               f"guide does not say how TOUGH names the rest, so they were not "
-                               f"checked",
-                               location=s.name))
+            out.append(
+                Finding(
+                    "T035",
+                    Severity.WARNING,
+                    f"{s.block} record '{s.name}' has NSEQ = {s.nseq}, but its name "
+                    f"is not three characters and a two-digit code number; the "
+                    f"guide does not say how TOUGH names the rest, so they were not "
+                    f"checked",
+                    location=s.name,
+                )
+            )
         else:
-            out.append(Finding("T035", Severity.WARNING,
-                               f"{s.block} record '{s.name}' has NSEQ = {s.nseq}, which takes its "
-                               f"code numbers {s.problem}; the guide does not say how TOUGH "
-                               f"names those, so they were not checked",
-                               location=s.name))
+            out.append(
+                Finding(
+                    "T035",
+                    Severity.WARNING,
+                    f"{s.block} record '{s.name}' has NSEQ = {s.nseq}, which takes its "
+                    f"code numbers {s.problem}; the guide does not say how TOUGH "
+                    f"names those, so they were not checked",
+                    location=s.name,
+                )
+            )
     return out
