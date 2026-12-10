@@ -90,6 +90,15 @@ def test_checks_table_matches_the_code():
     assert documented == in_code
 
 
+def test_the_known_limit_that_the_parse_failure_message_names():
+    """LoadError names "README, known limit 5" when toughio cannot parse a line."""
+    from tough_preflight.adapter import _PARSE_FAILURE_NOTE
+
+    number = re.search(r"README, known limit (\d+)", _PARSE_FAILURE_NOTE).group(1)
+    limits = dict(re.findall(r"^(\d+)\. \*\*(.+?)\*\*", section("Known limits"), re.MULTILINE))
+    assert limits[number] == "Input that toughio cannot read."
+
+
 def test_repair_example(tmp_path):
     fixed = tmp_path / "INFILE"
     assert repair_terminator(ROOT / "examples/missing-terminator/INFILE", fixed) is True

@@ -14,6 +14,9 @@ toughio 1.15 parses the blocks. Around it, all in memory, so the user's file is 
   may end on a +++ record, followed by cross-referencing or restart information, instead of the
   "ordinary" blank record, and "TOUGH2 will accept this type of input" (p. 176). toughio reads
   nothing after such a record in CONNE or GENER; with a blank record it reads on.
+- A negative NAD in ROCKS is given to toughio as a blank one (p. 160; _nad_defaults).
+- toughio reads INDOM without adding its values to ROCKS, so INDOM may come before ROCKS
+  (p. 19; _read_toughio).
 
 A keyword counts only where a block can start. Where each block ends is left to toughio's block
 readers: the records that toughio's block loop reads between blocks are noted (_read_toughio),
@@ -21,6 +24,9 @@ and only those can start a block, so a rock named CONNE or ENDCY is data. INCON 
 instead of by toughio, with its NSEQ and NADD fields and the number of records that each
 element's primary variables take (pp. 168-169). So is the rock type in each ELEME record, which
 toughio can read as a number where the guide reads a name (p. 172; _material).
+
+When toughio cannot parse a line, the file is not read, and LoadError says that the line may be
+input that TOUGH accepts but toughio does not read (README, known limit 5).
 """
 from __future__ import annotations
 
@@ -57,6 +63,9 @@ _MATERIAL_COLUMNS = slice(15, 20)
 # sign.
 _FORTRAN_INT = re.compile(r"[+-]?[0-9]+")
 _FORTRAN_REAL = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([EeDdQq][+-]?[0-9]+|[+-][0-9]+)?")
+# Added to toughio's "failed to parse line N." (README, known limit 5).
+_PARSE_FAILURE_NOTE = ("The line may be malformed, or it may be input that TOUGH accepts but "
+                       "toughio does not read (README, known limit 5).")
 
 
 class LoadError(Exception):
@@ -103,6 +112,29 @@ def _material(field: str) -> str | int | None:
     return field.strip()
 
 
+def _nad_defaults(records: list[str], start: int | None) -> list[str]:
+    """The records, with each negative NAD in the ROCKS block that starts at index `start` made
+    blank.
+
+    ROCKS.1 is format (A5, I5, 7E10.4), and of NAD the guide says "if zero or negative, defaults
+    will take effect"; ROCKS.1.1 follows only for NAD >= 1, and ROCKS.1.2 and ROCKS.1.3 only for
+    NAD >= 2; "A blank record closes the ROCKS data block" (TOUGH2 guide, pp. 160-162). toughio
+    1.15.1 reads ROCKS.1.1 for any NAD other than zero, so it is given a negative NAD as a blank
+    one, which reads as zero. The block is walked as toughio walks it, to the first blank record
+    (a +++ record is given to toughio as a blank one).
+    """
+    out = list(records)
+    i = len(out) if start is None else start
+    while i < len(out) and out[i].strip() and not out[i].startswith("+++"):
+        nad = _fortran_int(out[i][5:10])
+        if nad is None:
+            break                       # toughio cannot read this NAD either, and says so
+        if nad < 0:
+            out[i] = out[i][:5] + " " * 5 + out[i][10:]
+        i += 1 + (nad >= 1) + 2 * (nad >= 2)
+    return out
+
+
 def _name_length(record: str) -> int:
     """toughio's rule for how long a name is (toughio 1.15.1, get_label_length): five
     characters, or up to nine while the characters after the fifth are digits."""
@@ -125,8 +157,16 @@ def _read_toughio(records: list[str], n_variables: int | None) -> _Reading:
     toughio's block loop (toughio 1.15.1, _io/input/tough/_read.py, read_buffer) iterates over a
     FileIterator and starts a block where a record begins with that block's keyword; the block's
     reader then takes the block's records through FileIterator.next(). The subclass below notes
-    each record that the loop gets by iterating, outside next(). It replaces toughio's
-    FileIterator for this one call, so this function is not safe to run in two threads at once.
+    each record that the loop gets by iterating, outside next().
+
+    The loop also adds each INDOM entry to the ROCKS entry of the same name, and fails if ROCKS
+    has not been read yet. But "The data blocks between the first and last one can be provided
+    in arbitrary order, except that block ELEME, if present, must precede block CONNE" (TOUGH2
+    guide, p. 19), and no check uses INDOM's values. So toughio's INDOM reader still reads, and
+    parses, INDOM's records, but returns no values to add.
+
+    Both replacements last for this one call, so this function is not safe to run in two
+    threads at once.
     """
     between: list[tuple[int, str]] = []
 
@@ -146,10 +186,16 @@ def _read_toughio(records: list[str], n_variables: int | None) -> _Reading:
                 between.append((self.count, line.rstrip("\n")))
             return line
 
+    read_indom = _toughio_read._read_indom
+
+    def read_indom_without_values(f, n_variables, eos=None):
+        return {"rocks": {}}, read_indom(f, n_variables, eos)[1]
+
     blocks = sorted(KNOWN_BLOCKS - {"INCON"}) + ["ENDCY"]     # INCON is read by _read_incon
     text = "".join(("" if record.startswith("+++") else record) + "\n" for record in records)
     original = _toughio_read.FileIterator
     _toughio_read.FileIterator = Recorder
+    _toughio_read._read_indom = read_indom_without_values
     try:
         parsed = dict(toughio.read_input(io.StringIO(text), file_format="tough", blocks=blocks,
                                          n_variables=n_variables))
@@ -158,6 +204,7 @@ def _read_toughio(records: list[str], n_variables: int | None) -> _Reading:
         parsed, error = None, e
     finally:
         _toughio_read.FileIterator = original
+        _toughio_read._read_indom = read_indom
     return _Reading(parsed, between, error)
 
 
@@ -226,23 +273,34 @@ def _load(path: str | Path, what: str, titled: bool) -> _File:
     records = [line.ljust(RECORD_LENGTH) for line in lines]
     if titled:
         records[0] = " " * RECORD_LENGTH
-    reading = _read_toughio(records, None)
+    n_variables = None
+    reading = _read_toughio(records, n_variables)
     structure = _structure(reading, records, first)
-    nk, nkin = structure.multi or (None, None)
-    nkin = nkin if nkin and nkin != nk else None
-    end = structure.terminator or len(records)
-    if nkin or end < len(records):
-        # Read again without the records after the terminator, and, when MULTI sets NKIN, with
-        # NKIN + 1 primary variables in PARAM.4 and INDOM, where toughio would take NK + 1
-        # (TOUGH2 guide, pp. 162 and 168).
-        records = records[:end]
-        reading = _read_toughio(records, nkin + 1 if nkin else None)
+    # Read again while a reading shows that toughio should be given something else: no records
+    # after the terminator; each negative NAD blank (p. 160); and, when MULTI sets NKIN, NKIN + 1
+    # primary variables in PARAM.4 and INDOM, where toughio would take NK + 1 (pp. 162 and 168).
+    # A reading that stops early shows less than the next one, so each of these three changes
+    # can come on a later pass, but each comes once: a fourth pass finds nothing left to change.
+    for _ in range(4):
+        nk, nkin = structure.multi or (None, None)
+        wanted = nkin + 1 if nkin and nkin != nk else None
+        end = structure.terminator or len(records)
+        corrected = _nad_defaults(records[:end], structure.starts.get("ROCKS"))
+        if corrected == records and wanted == n_variables:
+            break
+        records, n_variables = corrected, wanted
+        reading = _read_toughio(records, n_variables)
         structure = _structure(reading, records, first)
     if reading.error is not None:
         why = reason(reading.error)
-        if nkin:
-            why += (f" (MULTI sets NKIN = {nkin}, so PARAM.4 and INDOM were read with "
-                    f"NKIN + 1 = {nkin + 1} primary variables)")
+        nkin_note = (f"MULTI sets NKIN = {n_variables - 1}, so PARAM.4 and INDOM were read with "
+                     f"NKIN + 1 = {n_variables} primary variables" if n_variables else "")
+        if _ToughioReadError is not None and isinstance(reading.error, _ToughioReadError):
+            # toughio's message: "failed to parse line N."
+            why = " ".join(part for part in (f"toughio {why}", nkin_note and f"{nkin_note}.",
+                                             _PARSE_FAILURE_NOTE) if part)
+        elif nkin_note:
+            why += f" ({nkin_note})"
         raise fail(why) from reading.error
     return _File(lines[0], records, reading.parsed or {}, structure)
 

@@ -63,11 +63,33 @@ def test_missing_mesh_names_the_mesh_file(tmp_path):
     assert "No such file or directory" in message
 
 
+PARSE_FAILURE = ("The line may be malformed, or it may be input that TOUGH accepts but toughio "
+                 "does not read (README, known limit 5).")
+
+
 def test_unparseable_mesh_names_the_mesh_file_and_the_reason(tmp_path):
     mesh = tmp_path / "MESH"
     mesh.write_text("ELEME\nA11 1          SOIL1       not-a-volume\n\n")
     assert _load_error(VALID, "--mesh", str(mesh)) == (
-        f"error: could not load MESH file '{mesh}': failed to parse line 2.")
+        f"error: could not load MESH file '{mesh}': toughio failed to parse line 2. "
+        f"{PARSE_FAILURE}")
+
+
+def test_input_that_toughio_does_not_read_exits_2_without_findings(tmp_path):
+    """README, known limit 5: numbers in Fortran forms that toughio 1.15.1 does not read, in
+    fields that the guide gives E formats (ROCKS.1, 7E10.4, p. 160; ELEME.1, 6E10.4, p. 172)."""
+    text = Path(VALID).read_text()
+    for name, old, new, line in [
+            ("capital-d", "1.0e-12   1.0e-12   1.0e-12", "1.0D-12   1.0D-12   1.0D-12", 3),
+            ("no-letter", "1.0e-12   1.0e-12   1.0e-12", " 1.0-12    1.0-12    1.0-12", 3),
+            ("blank-inside", "A11 2          SOIL1       0.1", "A11 2          SOIL1      0. 1",
+             18)]:
+        assert text.count(old) == 1
+        deck = tmp_path / name
+        deck.write_text(text.replace(old, new))
+        assert _load_error(str(deck), "--eos", "EOS3") == (
+            f"error: could not load deck '{deck}': toughio failed to parse line {line}. "
+            f"{PARSE_FAILURE}")
 
 
 def test_mesh_without_block_keywords_names_the_mesh_file(tmp_path):

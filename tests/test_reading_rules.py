@@ -238,3 +238,21 @@ def test_a_rock_name_that_looks_like_a_number_in_a_mesh_file(tmp_path):
     mesh.write_text(MESH.read_text().replace("SOIL1", "9    "))
     deck = (ROOT / "examples" / "external-mesh" / "INFILE").read_text().replace("SOIL1", "9    ")
     assert findings(tmp_path, deck, mesh=mesh) == ([("T033", "error", "A11 3")], False)
+
+
+# ROCKS: of NAD, "if zero or negative, defaults will take effect" (p. 160).
+
+def test_a_negative_nad(tmp_path):
+    """NAD = -1 in columns 6-10 of ROCKS.1."""
+    text = edited(("SOIL1         2600.0", "SOIL1   -1    2600.0"))
+    assert findings(tmp_path, text) == ([], True)
+
+
+# Block order is free but for ELEME before CONNE (p. 19).
+
+def test_indom_before_rocks(tmp_path):
+    """START and an INDOM block, before ROCKS and after it."""
+    indom = f"START\nINDOM\nSOIL1\n{VALUES}\n\n"
+    before = edited((f"{TITLE}\n", f"{TITLE}\n{indom}"))
+    after = edited(("900.0\n\nMULTI", f"900.0\n\n{indom}MULTI"))
+    assert findings(tmp_path, before) == findings(tmp_path, after) == ([], True)

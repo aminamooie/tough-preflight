@@ -9,6 +9,7 @@ from tough_preflight.model import SequenceIssue
 
 ROOT = Path(__file__).resolve().parents[1]
 VALID = (ROOT / "examples" / "valid" / "INFILE").read_text()
+READ_INDOM = toughio_read._read_indom
 
 
 def edited(*changes: tuple[str, str], text: str = VALID) -> str:
@@ -42,9 +43,11 @@ def test_maps_the_valid_example():
 def test_toughios_file_iterator_is_put_back(tmp_path):
     load(tmp_path, VALID)
     assert toughio_read.FileIterator is FileIterator
+    assert toughio_read._read_indom is READ_INDOM
     with pytest.raises(LoadError):
         load(tmp_path, edited(("SOIL1       0.1\nA11 2", "SOIL1       x.1\nA11 2")))
     assert toughio_read.FileIterator is FileIterator
+    assert toughio_read._read_indom is READ_INDOM
 
 
 # The title (TOUGH2 guide, p. 19)
@@ -266,6 +269,50 @@ def test_a_repeated_element_takes_its_last_records_rock_type(tmp_path):
     assert [(e.name, e.rock) for e in deck.elements] == [("A11 1", "9"), ("A11 2", "SOIL1")]
 
 
+# ROCKS: of NAD, "if zero or negative, defaults will take effect" (pp. 160-162)
+
+ROCKS_1 = "SOIL1         2600.0      0.35   1.0e-12   1.0e-12   1.0e-12       1.8     900.0\n"
+
+
+@pytest.mark.parametrize("nad", ["   -1", "  -12", "  - 1", "    0"])
+def test_a_negative_nad_is_read_as_a_blank_one(tmp_path, nad):
+    deck = load(tmp_path, VALID, eos="EOS3")
+    assert load(tmp_path, edited((ROCKS_1, f"SOIL1{nad}{ROCKS_1[10:]}")), eos="EOS3") == deck
+
+
+def test_a_negative_nad_brings_no_more_records(tmp_path):
+    soil_2 = ROCKS_1.replace("SOIL1", "SOIL2")
+    deck = load(tmp_path, edited((ROCKS_1, f"SOIL1   -1{ROCKS_1[10:]}{soil_2}")))
+    assert deck.rocks == ["SOIL1", "SOIL2"]
+    # NAD = 2 brings ROCKS.1.1, here blank, and ROCKS.1.2 and 1.3; then the next rock type.
+    more = ("\n    3            0.3      0.05\n    1            0.0       0.0       1.0\n")
+    deck = load(tmp_path, edited((ROCKS_1, f"SOIL1    2{ROCKS_1[10:]}{more}"
+                                           f"SOIL2   -1{soil_2[10:]}")))
+    assert deck.rocks == ["SOIL1", "SOIL2"]
+
+
+# INDOM may come before ROCKS (p. 19)
+
+INDOM = "START\nINDOM\nSOIL1\n            101300.0                10.3                15.0\n\n"
+
+
+def test_indom_is_read_before_or_after_rocks(tmp_path):
+    title = VALID.splitlines()[0]
+    before = load(tmp_path, edited((f"{title}\n", f"{title}\n{INDOM}")))
+    after = load(tmp_path, edited(("900.0\n\nMULTI", f"900.0\n\n{INDOM}MULTI")))
+    assert before.block_order[:3] == ["START", "INDOM", "ROCKS"]
+    assert after.block_order[:3] == ["ROCKS", "START", "INDOM"]
+    before.block_order = after.block_order
+    assert before == after
+
+
+def test_a_name_in_indom_is_not_checked_against_rocks(tmp_path):
+    """No check uses INDOM, and toughio is not asked to add it to ROCKS."""
+    deck = load(tmp_path, edited(("900.0\n\nMULTI", f"900.0\n\n{INDOM}MULTI")).replace(
+        "INDOM\nSOIL1", "INDOM\nSOIL9"))
+    assert deck.rocks == ["SOIL1"] and deck.has_start is True
+
+
 # NKIN (p. 162; EOS addenda, p. 80)
 
 def _eos7r_from_eos7(param_4: str = "\n\n") -> str:
@@ -296,5 +343,20 @@ def test_nkin_sets_the_primary_variables_in_param_4(tmp_path):
 
 def test_a_deck_that_cannot_be_read_with_nkin_says_so(tmp_path):
     text = _eos7r_from_eos7("            100000.0                 0.1                 x\n")
-    with pytest.raises(LoadError, match=r"failed to parse line \d+\. \(MULTI sets NKIN = 3"):
+    with pytest.raises(LoadError, match=r"toughio failed to parse line \d+\. MULTI sets NKIN = "
+                                        r"3, so PARAM\.4 and INDOM were read with NKIN \+ 1 = 4 "
+                                        r"primary variables\. The line may be malformed"):
         load(tmp_path, text, eos="EOS7R")
+
+
+def test_each_change_is_made_on_the_reading_that_shows_it(tmp_path):
+    """A negative NAD stops toughio in ROCKS, before it reaches MULTI; NKIN then shows, and
+    PARAM.4 stops toughio until it is read with NKIN + 1; only then is ENDCY reached, with a
+    record after it."""
+    record = "            100000.0                 0.1                 0.0                20.0\n"
+    text = edited((ROCKS_1, f"SOIL1   -1{ROCKS_1[10:]}"), text=_eos7r_from_eos7(record))
+    deck = load(tmp_path, f"{text}TIMES\nnot an integer\n", eos="EOS7R")
+    assert deck.block_order == ["ROCKS", "MULTI", "PARAM", "GENER", "ELEME", "CONNE", "INCON"]
+    assert deck.rocks == ["SOIL1"] and (deck.multi_nk, deck.multi_nkin) == (5, 3)
+    assert [(i.element, i.records) for i in deck.initial_conditions] == [("A11 1", 1),
+                                                                        ("A11 2", 1)]

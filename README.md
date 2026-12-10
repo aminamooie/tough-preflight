@@ -11,14 +11,15 @@ deck with [toughio](https://github.com/keurfonluu/toughio) and reports, each und
 - an EOS module name that is neither on LBNL's list of TOUGH3 modules nor in toughio's table of
   modules, and INCON entries whose primary variables are missing a record.
 
-Record formats are checked as the *TOUGH2 User's Guide, Version 2.0* (LBNL, 1999) and toughio
-1.15 define them, except where LBNL's TOUGH3 documentation says otherwise: a blank rock type
-(see T032). The TOUGH3 User's Guide could not be downloaded when this release was
-prepared, so no check was compared with it. There are 15 checks; one of them runs only when
-asked for. The [Checks](#checks) table gives the basis of each: the LBNL document it follows,
-with pages, or a judgment call made by this tool. A check reports an error only where the
-guides say the deck is wrong; a judgment call is a warning or a note. The tool does not check
-values against physical ranges, and it does not run TOUGH3.
+Record formats are checked as the *TOUGH2 User's Guide, Version 2.0* (LBNL, 1999) defines them,
+in decks that toughio 1.15 can parse (see [How it reads a deck](#how-it-reads-a-deck)), except
+where LBNL's TOUGH3 documentation says otherwise: a blank rock type (see T032). The TOUGH3
+User's Guide could not be downloaded when this release was prepared, so no check was compared
+with it. There are 15 checks; one of them runs only when asked for. The [Checks](#checks)
+table gives the basis of each: the LBNL document it follows, with pages, or a judgment call
+made by this tool. A check reports an error only where the guides say the deck is wrong; a
+judgment call is a warning or a note. The tool does not check values against physical ranges,
+and it does not run TOUGH3.
 
 TOUGH3 is developed by Lawrence Berkeley National Laboratory. This project is independent and is not affiliated with or endorsed by LBNL.
 
@@ -69,13 +70,16 @@ tough-preflight --version
 
 Exit status: 0 if there are no errors (warnings and notes do not count), 1 if there is at least
 one error, 2 if the deck or the MESH file cannot be read or an option is wrong. When a file
-cannot be read, the message names that file and says why.
+cannot be read, the message names that file and says why. A file that toughio cannot parse
+counts as one that cannot be read, even where TOUGH may read it (known limit 5).
 
 ## How it reads a deck
 
-The checks see a deck as the TOUGH2 guide says TOUGH reads it. toughio parses the blocks; around
-it, in memory only, so the file is never changed, the tool applies these rules (printed page
-numbers of the TOUGH2 guide):
+The checks see a deck as the TOUGH2 guide says TOUGH reads it, once toughio has parsed it: when
+toughio 1.15.1 cannot parse a line, the tool stops with exit status 2 and reports no findings,
+even where TOUGH may read the line (known limit 5). toughio parses the blocks; around it, in
+memory only, so the file is never changed, the tool applies these rules (printed page numbers
+of the TOUGH2 guide):
 
 - The first record is always the title: "The first record must be a problem title of up to 80
   characters" (p. 19). A title that begins with a block keyword is still the title (see T010).
@@ -115,6 +119,14 @@ numbers of the TOUGH2 guide):
   digit, as in `   1 `, the same way. So `    1` and `   01` are number 1, while `9    ` and
   `  123` are names. toughio 1.15.1 reads all four as numbers, so the tool reads the field
   itself (known limit 3).
+- A negative NAD in ROCKS reads as zero: "if zero or negative, defaults will take effect", and
+  only NAD ≥ 1 brings more records for that rock type (pp. 160-162). toughio 1.15.1 reads
+  another record for any NAD but zero, so it is given a blank NAD instead.
+- INDOM may come before ROCKS: "The data blocks between the first and last one can be provided
+  in arbitrary order, except that block ELEME, if present, must precede block CONNE" (p. 19).
+  toughio 1.15.1 adds each INDOM entry to the ROCKS entry of the same name, and fails when
+  ROCKS comes later. No check uses INDOM's values, so toughio reads INDOM without adding them,
+  and a name in INDOM that is not in ROCKS is not reported.
 
 ## Checks
 
@@ -229,8 +241,9 @@ or water saturation (EOS addenda, Table 10, p. 109).
 - No simulator run: a deck with no findings can still fail, or give wrong results, in TOUGH3.
 - No checks of the blocks and fields that the checks above do not use: GENER rates, TIMES and
   SOLVR, for example. toughio still parses every block it knows other than INCON, which the
-  tool reads itself, so a record that toughio cannot parse, in any of those blocks, stops the
-  tool with exit status 2 and toughio's message; a malformed TIMES record does that.
+  tool reads itself. A record that toughio cannot parse, in any of those blocks, stops the tool
+  with exit status 2: one that is malformed, such as a TIMES record with text where a number
+  belongs, and also one that TOUGH may accept but toughio does not read (known limit 5).
 
 ## Known limits
 
@@ -258,6 +271,17 @@ release.
 4. **Repeated blocks.** toughio 1.15.1 reads only the first block of each keyword, and so does
    the tool. If a deck has two GENER blocks, for example, the second is not checked, and a
    record in it that begins with a block keyword is taken for one.
+5. **Input that toughio cannot read.** toughio 1.15.1 fails on some input that the guide's
+   formats allow. The tool then stops with exit status 2, names the line that toughio could not
+   parse, and reports no findings. Known cases, in the numeric fields of every block but INCON,
+   which the tool reads itself: a number whose exponent is written with a capital D, such as
+   `1.0D-12`, or with a sign and no letter, such as `1.0-12`, and a number with blanks inside
+   it, such as `0. 1`. The guide gives these fields Fortran formats, such as 7E10.4 in ROCKS.1
+   (p. 160) and 6E10.4 in ELEME.1 (p. 172), and a Fortran program reading with those formats
+   accepts such numbers by default, so TOUGH may too; the guide does not say. Reading them here
+   would mean reading every numeric field by its format, which the tool does not do. Two other
+   cases that toughio cannot read, a negative NAD and INDOM before ROCKS, are read (see How it
+   reads a deck).
 
 ## Sources
 
@@ -270,10 +294,10 @@ Berkeley National Laboratory. Page numbers are the printed ones.
 - **TOUGH2 guide**: K. Pruess, C. Oldenburg and G. Moridis, *TOUGH2 User's Guide, Version 2.0*,
   LBNL-43134, 1999. NK + 1 primary variables: Eq. 4, p. 11. NEQ = NK: pp. 15-16. Title
   record, keywords, records of up to 80 characters in fixed format, ENDCY and ENDFI, block
-  order: p. 19, Table 5 on p. 20, and pp. 78, 160 and 176. START and INCON: pp. 19, 21, 162 and
-  168-169. MULTI and NKIN: pp. 162 and 168. ELEME names, sequences and rock types: p. 172, and
-  the MESH file of Figure 12, p. 81. CONNE and GENER names and sequences: pp. 173-174. Blocks
-  that end on "+++": pp. 169, 174 and 176.
+  order: p. 19, Table 5 on p. 20, and pp. 78, 160 and 176. ROCKS and NAD: pp. 160-162. START
+  and INCON: pp. 19, 21, 162 and 168-169. MULTI and NKIN: pp. 162 and 168. INDOM: p. 168.
+  ELEME names, sequences and rock types: p. 172, and the MESH file of Figure 12, p. 81. CONNE
+  and GENER names and sequences: pp. 173-174. Blocks that end on "+++": pp. 169, 174 and 176.
 - **EOS addenda**: *Some Equation of State Modules for TOUGH3*, listed as the TOUGH3 Addenda on
   the TOUGH3 page. Summary tables: EOS1 p. 3, EOS2 p. 26, EOS3 p. 34, EOS4 p. 48, EOS5 p. 61
   (its table is titled "Summary of EOS3"), EOS7 p. 69, EOS7R p. 80, EOS8 p. 99, EOS9 p. 109,
