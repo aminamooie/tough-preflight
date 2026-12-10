@@ -130,11 +130,12 @@ def test_numbered_rock_types(tmp_path: Path):
     p = _write_deck(tmp_path / "numbered", elements={
         "AAA 1": {"material": 1, "volume": 1.0},   # the first ROCKS entry
         "AAA 2": {"material": 2, "volume": 1.0},   # ROCKS has only one entry
-        "AAA 3": {"volume": 1.0},                  # blank: TOUGH assigns the first entry
+        "AAA 3": {"volume": 1.0},                  # blank: TOUGH3 stops (EOS addenda, p. 89)
     })
     deck = load_deck(p, eos="EOS1")
     assert [e.rock for e in deck.elements] == [1, 2, None]
-    assert _codes(p, "EOS1") == ["T032"]
+    assert [(f.code, f.location) for f in validate(deck).findings] == [
+        ("T032", "AAA 2"), ("T032", "AAA 3")]
 
 
 def _eleme_rows(path: Path) -> list[str]:
@@ -148,25 +149,29 @@ def _eleme_rows(path: Path) -> list[str]:
     return rows
 
 
-def test_blank_rock_type_draws_no_t032(tmp_path: Path):
-    """TOUGH2 guide p. 172: with MA1 and MA2 blank, the element gets the first ROCKS entry."""
+def test_blank_rock_type_draws_t032(tmp_path: Path):
+    """EOS addenda p. 89: "If no material information is provided, an error message will be
+    printed out (see Figure 3), and the simulation will stop running." The TOUGH2 guide, p. 172,
+    gave such an element the first ROCKS entry; TOUGH3's rule applies."""
     p = _write_deck(tmp_path / "one-blank", elements={
         "AAA 1": {"material": "POMED", "volume": 1.0},
         "AAA 2": {"volume": 1.0},
     })
     assert [row[15:20] for row in _eleme_rows(p)] == ["POMED", "     "]
     assert [e.rock for e in load_deck(p, eos="EOS1").elements] == ["POMED", None]
-    assert _codes(p, "EOS1") == []
+    [f] = validate(load_deck(p, eos="EOS1")).findings
+    assert (f.code, f.location) == ("T032", "AAA 2")
+    assert "which stops TOUGH3" in f.message
 
 
-def test_deck_whose_rock_types_are_all_blank_draws_no_t032(tmp_path: Path):
+def test_deck_whose_rock_types_are_all_blank_draws_t032_for_each(tmp_path: Path):
     p = _write_deck(tmp_path / "all-blank", elements={
         "AAA 1": {"volume": 1.0},
         "AAA 2": {"volume": 1.0},
     })
     assert [row[15:20] for row in _eleme_rows(p)] == ["     ", "     "]
     assert [e.rock for e in load_deck(p, eos="EOS1").elements] == [None, None]
-    assert _codes(p, "EOS1") == []
+    assert _codes(p, "EOS1") == ["T032", "T032"]
 
 
 def test_known_limit_material_fields_read_as_numbers(tmp_path: Path):

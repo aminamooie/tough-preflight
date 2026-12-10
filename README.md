@@ -6,12 +6,13 @@ deck with [toughio](https://github.com/keurfonluu/toughio) and reports, each und
 - a block keyword where the title record should be, a missing ROCKS block or ENDCY/ENDFI
   record, and a CONNE block placed before ELEME;
 - element names used in CONNE, GENER or INCON that are not defined in ELEME or in a separate
-  MESH file, and rock types used in ELEME that are not defined in ROCKS;
+  MESH file, and rock types in ELEME that are blank or not defined in ROCKS;
 - an EOS module name that is neither on LBNL's list of TOUGH3 modules nor in toughio's table of
   modules, and INCON records that do not have the number of values the module's guide gives.
 
 Record formats are checked as the *TOUGH2 User's Guide, Version 2.0* (LBNL, 1999) and toughio
-1.15 define them. The TOUGH3 User's Guide could not be downloaded when this release was
+1.15 define them, except where LBNL's TOUGH3 documentation says otherwise: a blank rock type
+(see T032). The TOUGH3 User's Guide could not be downloaded when this release was
 prepared, so no check was compared with it. There are 12 checks; one of them runs only when
 asked for. The [Checks](#checks) table gives the basis of each: the LBNL document it follows,
 with pages, or a judgment call made by this tool. The tool does not check values against
@@ -80,16 +81,16 @@ what it checks (printed page numbers; the guides are listed under [Sources](#sou
 | T011 | ERROR | The deck has no ROCKS block. | Judgment call |
 | T012 | ERROR | The deck has no ENDCY or ENDFI record. | Format: TOUGH2 guide, pp. 19, 20 and 176 |
 | T020 | ERROR | The CONNE block comes before the ELEME block. | Format: TOUGH2 guide, p. 19 |
-| T030 | ERROR | A CONNE, GENER or INCON record names an element that is in neither ELEME nor the `--mesh` file. Reported once per name and block. | Judgment call: the TOUGH2 guide (pp. 162, 168, 173-174) does not say what TOUGH does with such a record |
+| T030 | ERROR | A CONNE, GENER or INCON record names an element that is in neither ELEME nor the `--mesh` file. Reported once per name and block. | Judgment call: the TOUGH2 guide (pp. 168, 173-174) does not say what TOUGH does with such a record. Format for INCON records in a deck without START (pp. 19, 21, 162) |
 | T031 | WARNING | The deck has no ELEME block and no `--mesh` was given, so T030 and T032 did not run. | Judgment call |
-| T032 | ERROR | An ELEME record names a rock type that is not in ROCKS, or gives a rock type number that is not a position in ROCKS. Numbers count from 1, the first entry in ROCKS. A blank rock type means the first ROCKS entry (TOUGH2 guide, p. 172), so it is not reported. See known limit 5. | Format: TOUGH2 guide, p. 172 |
+| T032 | ERROR | An ELEME record names a rock type that is not in ROCKS, gives a rock type number that is not a position in ROCKS (numbers count from 1, the first entry in ROCKS), or leaves the rock type blank, which stops TOUGH3. See known limit 5. | Format: TOUGH2 guide, p. 172; for a blank rock type, EOS addenda, p. 89 |
 | T040 | WARNING | No `--eos` was given, so T041, T043 and T044 did not run. | Judgment call |
 | T041 | ERROR | The `--eos` name is not one of the modules on LBNL's TOUGH3 page: EOS1, EOS2, EOS3, EOS4, EOS5, EOS7, EOS7R, EOS7C, EOS7CA, EOS8, EOS9, EWASG, ECO2N, ECO2M and TMVOC, or EOS7C-ECBM, T2Well-ECO2N and EOS9nT, which the page names as licensed separately. ECO2N_V2, a module name in toughio 1.15.1's table, is accepted too. | Format: TOUGH3 page; toughio's table |
 | T042 | WARNING | Opt-in, only with `--profile geothermal`: the `--eos` name is not EOS1, EOS2 or EWASG. | Judgment call |
 | T043 | ERROR | An INCON record does not have NK + 1 values, NK being the number of mass components: from the deck's MULTI block if it has one, otherwise the module's default (1 for EOS1; 2 for EOS2, EOS3, EOS4 and EOS5; 3 for EOS7, EOS8, EWASG, ECO2N and ECO2M; 5 for EOS7R). EOS9 records have 1 value. | Format: TOUGH2 guide, Eq. 4, p. 11, and the EOS guides (see "How T043 counts") |
 | T044 | INFO | T043 did not run, because the EOS module has no INCON count in the sources used here (EOS7C, EOS7CA, TMVOC, EOS7C-ECBM, T2Well-ECO2N, EOS9nT, ECO2N_V2), or because MULTI sets NKIN to a number other than NK. Reported once, and only for decks with INCON records. | Judgment call |
 
-What the TOUGH2 guide says for T010, T012 and T020:
+What the guides say for T010, T012, T020 and T032:
 
 - **T010.** "The first record must be a problem title of up to 80 characters" (p. 19), and "If
   no title is desired, leave this record blank" (p. 160). A deck whose first record is a block
@@ -101,20 +102,33 @@ What the TOUGH2 guide says for T010, T012 and T020:
 - **T020.** "The data blocks between the first and last one can be provided in arbitrary order,
   except that block ELEME, if present, must precede block CONNE" (p. 19). T020 checks only
   that exception; no other order is checked.
+- **T032.** A rock type is "a five-character material identifier corresponding to one of the
+  reservoir domains as specified in block ROCKS"; three blanks and two digits "indicate the
+  sequence number of the domain as entered in ROCKS" (TOUGH2 guide, p. 172). For a blank rock
+  type the guides differ, and T032 follows TOUGH3: "If no material information is provided, an
+  error message will be printed out (see Figure 3), and the simulation will stop running" (EOS
+  addenda, p. 89). Figure 3 shows the message
+  `Material '    0' not found in TOUGH input file, block ROCKS.1!`. TOUGH2 v2.0 did otherwise:
+  "If both MA1 and MA2 are left blank the element is by default assigned to the first domain in
+  block ROCKS" (p. 172). A TOUGH2 deck that relied on that default needs its rock types filled
+  in for TOUGH3.
 
 The judgment calls:
 
 - **T011.** ROCKS defines the rock types that ELEME refers to. Treating a deck without ROCKS as
-  an error is this tool's choice. Such a deck also gets one T032 for each element that names a
-  rock type.
+  an error is this tool's choice. Such a deck also gets one T032 for each element.
 - **T030.** The guide describes each of these fields as an element's code name: "code name of
   the first element" in CONNE (p. 173), "code name of the element containing the sink/source"
-  in GENER (p. 174), "code name of element" in INCON (p. 168). Without START, "there must be a
-  one-to-one correspondence between the data in blocks ELEME and INCON" (p. 162). The guide
-  does not say what TOUGH does with a name that is not in the grid: whether it stops, or skips
-  the record and runs. This tool reports an error because such a record cannot apply to the
-  grid as the deck defines it; if TOUGH skips it, the run goes ahead without that connection,
-  sink or source, or initial condition.
+  in GENER (p. 174), "code name of element" in INCON (p. 168). It does not say what TOUGH does
+  with a name that is not in the grid: whether it stops, or skips the record and runs. This
+  tool reports an error because such a record cannot apply to the grid as the deck defines it;
+  if TOUGH skips it, the run goes ahead without that connection, sink or source, or initial
+  condition. INCON records in a deck without START are the exception, where the format decides.
+  With START, INCON "can be incomplete, with elements in arbitrary order" (p. 19); without it,
+  "INCON must contain information for all elements, in exactly the same order as they are listed
+  in block ELEME" (p. 21), and "there must be a one-to-one correspondence between the data in
+  blocks ELEME and INCON" (p. 162). T030 checks only the names, not that every element is there
+  in order.
 - **T031, T040 and T044** report a check that did not run, not a fault in the deck.
 - **T042** carries a geothermal assumption: it treats EOS1, EOS2 and EWASG as the expected
   modules. TOUGH3 is also used for CO2 storage, vadose-zone and waste studies, where other
@@ -186,13 +200,14 @@ Berkeley National Laboratory. Page numbers are the printed ones.
   and EOS9nT as licensed separately. T041's list.
 - **TOUGH2 guide**: K. Pruess, C. Oldenburg and G. Moridis, *TOUGH2 User's Guide, Version 2.0*,
   LBNL-43134, 1999. NK + 1 primary variables: Eq. 4, p. 11. NEQ = NK: pp. 15-16. Title
-  record, ENDCY and ENDFI, block order: p. 19, Table 5 on p. 20, and pp. 160 and 176. MULTI,
-  NKIN and START: p. 162. INCON: pp. 168-169. ELEME rock type numbers: p. 172. CONNE and
-  GENER element names: pp. 173-174.
+  record, ENDCY and ENDFI, block order: p. 19, Table 5 on p. 20, and pp. 160 and 176. START
+  and INCON: pp. 19, 21, 162 and 168-169. MULTI and NKIN: p. 162. ELEME rock types: p. 172.
+  CONNE and GENER element names: pp. 173-174.
 - **EOS addenda**: *Some Equation of State Modules for TOUGH3*, listed as the TOUGH3 Addenda on
   the TOUGH3 page. Summary tables: EOS1 p. 3, EOS2 p. 26, EOS3 p. 34, EOS4 p. 48, EOS5 p. 61
   (its table is titled "Summary of EOS3"), EOS7 p. 69, EOS7R p. 80, EOS8 p. 99, EOS9 p. 109,
-  EWASG p. 127. Temperature in runs with NEQ = NK: p. 33.
+  EWASG p. 127. Temperature in runs with NEQ = NK: p. 33. A blank rock type stops TOUGH3: p. 89
+  and its Figure 3.
 - **ECO2N guide**: K. Pruess, *ECO2N: A TOUGH2 Fluid Property Module for Mixtures of Water,
   NaCl, and CO2*, LBNL-57952, 2005. Table 1, p. 6.
 - **ECO2M guide**: K. Pruess, *ECO2M: A TOUGH2 Fluid Property Module for Mixtures of Water,

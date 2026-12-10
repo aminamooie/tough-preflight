@@ -27,8 +27,17 @@ def check_crossref(deck: Deck) -> list[Finding]:
     rockset = set(deck.rocks)
     for e in deck.elements:
         if e.rock is None:
-            continue
-        if isinstance(e.rock, int):
+            # toughio reads blank MA1/MA2 as None. TOUGH3: "If no material information is
+            # provided, an error message will be printed out (see Figure 3), and the simulation
+            # will stop running" (EOS addenda, p. 89). The TOUGH2 guide v2.0 instead assigned
+            # such an element to the first ROCKS domain (p. 172); this tool checks TOUGH3 decks.
+            out.append(Finding("T032", Severity.ERROR,
+                               f"element '{e.name}' has a blank rock type, which stops TOUGH3 "
+                               f"(EOS addenda, p. 89); TOUGH2 v2.0 gave it the first ROCKS "
+                               f"entry (TOUGH2 guide, p. 172)",
+                               suggestion="give the element a rock type from ROCKS",
+                               location=e.name))
+        elif isinstance(e.rock, int):
             # A material given as a number is the sequence number of a ROCKS entry
             # (TOUGH2 User's Guide v2.0, LBNL-43134, p. 172). toughio reads it as an int.
             if not 1 <= e.rock <= len(deck.rocks):
