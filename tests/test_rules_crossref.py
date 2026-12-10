@@ -1,0 +1,30 @@
+from __future__ import annotations
+from tough_preflight.model import Element, Connection, Generator, InitialCondition
+from tough_preflight.rules.crossref import check_crossref
+
+
+def _c(fs): return sorted(f.code for f in fs)
+
+
+def test_clean(make_deck):
+    assert check_crossref(make_deck()) == []
+
+
+def test_dangling_and_material(make_deck):
+    d = make_deck(
+        rocks=["POMED"],
+        elements=[Element("AAA01","POMED")],
+        connections=[Connection("AAA01","GHOST")],
+        generators=[Generator("AAA01","W")],
+        initial_conditions=[InitialCondition("AAA01", 2)])
+    d.elements.append(Element("AAA02","NOPE"))   # bad material
+    codes = _c(check_crossref(d))
+    assert "T030" in codes        # GHOST not in elements
+    assert "T032" in codes        # NOPE not in rocks
+
+
+def test_unresolved_external_mesh_warns(make_deck):
+    d = make_deck(uses_external_mesh=True, elements=[],
+                  connections=[Connection("AAA01","AAA02")],
+                  generators=[], initial_conditions=[])
+    assert _c(check_crossref(d)) == ["T031"]
