@@ -90,5 +90,7 @@ def test_nkin_other_than_nk_is_not_checked(make_deck):
     assert check_eos(d) == []
 
 
-def test_toughio_only_module_name_is_unknown(make_deck):
-    assert _c(check_eos(make_deck(eos="ECO2N_V2"))) == ["T041"]
+def test_toughio_only_module_name_is_known_but_not_counted(make_deck):
+    fs = check_eos(make_deck(eos="ECO2N_V2", initial_conditions=_incon(4)))
+    assert [f.code for f in fs] == ["T044"] and "ECO2N_V2" in fs[0].message
+    assert check_eos(make_deck(eos="ECO2N_V2", initial_conditions=[])) == []

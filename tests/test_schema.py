@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from tough_preflight.schema import SCHEMA
+from tough_preflight.schema import LBNL_EOS, SCHEMA, TOUGHIO_ONLY_EOS
 
 # The module names in the table on https://tough.lbl.gov/software/tough3/, and the three
 # that page says are licensed separately.
@@ -14,7 +14,14 @@ def test_known_modules_follow_lbnl_table():
         assert SCHEMA.is_known_eos(name), name
         assert SCHEMA.is_known_eos(name.lower()), name
     assert not SCHEMA.is_known_eos("EOSZ")
-    assert not SCHEMA.is_known_eos("ECO2N_V2")   # toughio's name; not in LBNL's table
+
+
+def test_every_name_in_toughios_table_is_known():
+    from toughio._io.input.tough._common import eos   # toughio's table of EOS modules
+
+    for name in eos:
+        assert SCHEMA.is_known_eos(name), name
+    assert {name for name in eos if name not in LBNL_EOS} == TOUGHIO_ONLY_EOS == {"eco2n_v2"}
 
 
 def test_geothermal():
@@ -38,5 +45,6 @@ def test_incon_value_count_follows_nk_from_multi():
 
 
 def test_incon_value_count_unknown_where_no_source_was_checked():
-    for name in ("TMVOC", "EOS7C", "EOS7CA", "EOS7C-ECBM", "T2Well-ECO2N", "EOS9nT", "EOSZ"):
+    for name in ("TMVOC", "EOS7C", "EOS7CA", "EOS7C-ECBM", "T2Well-ECO2N", "EOS9nT", "ECO2N_V2",
+                 "EOSZ"):
         assert SCHEMA.incon_value_count(name) is None, name

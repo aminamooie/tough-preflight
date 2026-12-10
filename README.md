@@ -68,12 +68,12 @@ made by this tool.
 | T020 | ERROR | The CONNE block comes before the ELEME block. | Format |
 | T030 | ERROR | A CONNE, GENER or INCON record names an element that is in neither ELEME nor the `--mesh` file. Reported once per name and block. | Format |
 | T031 | WARNING | The deck has no ELEME block and no `--mesh` was given, so T030 and T032 did not run. | Judgment call |
-| T032 | ERROR | An ELEME record names a rock type that is not in ROCKS, or gives a rock type number that is not a position in ROCKS. Numbers count from 1, the first entry in ROCKS. See known limit 5. | Format |
+| T032 | ERROR | An ELEME record names a rock type that is not in ROCKS, or gives a rock type number that is not a position in ROCKS. Numbers count from 1, the first entry in ROCKS. A blank rock type means the first ROCKS entry (TOUGH2 guide, p. 172), so it is not reported. See known limit 5. | Format |
 | T040 | WARNING | No `--eos` was given, so T041, T043 and T044 did not run. | Judgment call |
-| T041 | ERROR | The `--eos` name is not one of the modules on LBNL's TOUGH3 page: EOS1, EOS2, EOS3, EOS4, EOS5, EOS7, EOS7R, EOS7C, EOS7CA, EOS8, EOS9, EWASG, ECO2N, ECO2M and TMVOC, or EOS7C-ECBM, T2Well-ECO2N and EOS9nT, which the page names as licensed separately. | Format |
+| T041 | ERROR | The `--eos` name is not one of the modules on LBNL's TOUGH3 page: EOS1, EOS2, EOS3, EOS4, EOS5, EOS7, EOS7R, EOS7C, EOS7CA, EOS8, EOS9, EWASG, ECO2N, ECO2M and TMVOC, or EOS7C-ECBM, T2Well-ECO2N and EOS9nT, which the page names as licensed separately. ECO2N_V2, a module name in toughio 1.15.1's table, is accepted too. | Format |
 | T042 | WARNING | Opt-in, only with `--profile geothermal`: the `--eos` name is not EOS1, EOS2 or EWASG. | Judgment call |
 | T043 | ERROR | An INCON record does not have NK + 1 values, NK being the number of mass components: from the deck's MULTI block if it has one, otherwise the module's default (1 for EOS1; 2 for EOS2, EOS3, EOS4 and EOS5; 3 for EOS7, EOS8, EWASG, ECO2N and ECO2M; 5 for EOS7R). EOS9 records have 1 value. | Format |
-| T044 | INFO | T043 did not run, because the EOS module has no INCON count in the sources used here (EOS7C, EOS7CA, TMVOC, EOS7C-ECBM, T2Well-ECO2N, EOS9nT), or because MULTI sets NKIN to a number other than NK. Reported once, and only for decks with INCON records. | Judgment call |
+| T044 | INFO | T043 did not run, because the EOS module has no INCON count in the sources used here (EOS7C, EOS7CA, TMVOC, EOS7C-ECBM, T2Well-ECO2N, EOS9nT, ECO2N_V2), or because MULTI sets NKIN to a number other than NK. Reported once, and only for decks with INCON records. | Judgment call |
 
 The judgment calls:
 
@@ -86,8 +86,9 @@ The judgment calls:
   modules are the right choice, so T042 is off unless you pass `--profile geothermal`.
 
 T041 also accepts the three modules that the TOUGH3 page names as licensed separately, outside
-its module table. It does not accept ECO2N_V2, a name toughio uses that is not on the page; pass
-ECO2N instead.
+its module table, and ECO2N_V2, which toughio 1.15.1's table of EOS modules lists but the page
+does not. No guide for ECO2N_V2 was checked for this release, so T043 does not judge its INCON
+records, and T044 says so.
 
 How T043 counts: an INCON record gives the primary variables of one element, and there are
 NK + 1 of them (TOUGH2 guide, Eq. 4, p. 11). Setting NEQ = NK in MULTI, which leaves out the

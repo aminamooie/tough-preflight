@@ -12,11 +12,18 @@ from __future__ import annotations
 
 # T041. The modules in the TOUGH3 page's table, plus the three that the page says are
 # licensed separately: EOS7C-ECBM, T2Well-ECO2N and EOS9nT.
-KNOWN_EOS = frozenset({
+LBNL_EOS = frozenset({
     "eos1", "eos2", "eos3", "eos4", "eos5", "eos7", "eos7r", "eos7c", "eos7ca", "eos8",
     "eos9", "ewasg", "eco2n", "eco2m", "tmvoc",
     "eos7c-ecbm", "t2well-eco2n", "eos9nt",
 })
+
+# T041 also accepts the names in toughio's table of EOS modules that are not in LBNL_EOS
+# (toughio 1.15.1, toughio/_io/input/tough/_common.py, the `eos` dict, lines 304-318).
+# Only "eco2n_v2" (line 315). No guide for it was read here, so T043 does not judge it.
+TOUGHIO_ONLY_EOS = frozenset({"eco2n_v2"})
+
+KNOWN_EOS = LBNL_EOS | TOUGHIO_ONLY_EOS
 
 # T043. The default number of mass components, NK, of each module whose summary table
 # lists its primary variables. An INCON record carries NK + 1 primary variables

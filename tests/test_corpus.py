@@ -105,6 +105,38 @@ def test_numbered_rock_types(tmp_path: Path):
     assert _codes(p, "EOS1") == ["T032"]
 
 
+def _eleme_rows(path: Path) -> list[str]:
+    lines = path.read_text().splitlines()
+    start = next(i for i, x in enumerate(lines) if x.startswith("ELEME")) + 1
+    rows: list[str] = []
+    for line in lines[start:]:
+        if not line.strip():
+            break
+        rows.append(line)
+    return rows
+
+
+def test_blank_rock_type_draws_no_t032(tmp_path: Path):
+    """TOUGH2 guide p. 172: with MA1 and MA2 blank, the element gets the first ROCKS entry."""
+    p = _write_deck(tmp_path / "one-blank", elements={
+        "AAA 1": {"material": "POMED", "volume": 1.0},
+        "AAA 2": {"volume": 1.0},
+    })
+    assert [row[15:20] for row in _eleme_rows(p)] == ["POMED", "     "]
+    assert [e.rock for e in load_deck(p, eos="EOS1").elements] == ["POMED", None]
+    assert _codes(p, "EOS1") == []
+
+
+def test_deck_whose_rock_types_are_all_blank_draws_no_t032(tmp_path: Path):
+    p = _write_deck(tmp_path / "all-blank", elements={
+        "AAA 1": {"volume": 1.0},
+        "AAA 2": {"volume": 1.0},
+    })
+    assert [row[15:20] for row in _eleme_rows(p)] == ["     ", "     "]
+    assert [e.rock for e in load_deck(p, eos="EOS1").elements] == [None, None]
+    assert _codes(p, "EOS1") == []
+
+
 def test_known_limit_material_fields_read_as_numbers(tmp_path: Path):
     """README, known limit 5: toughio reads a whole number with blanks around it as a number."""
     lines = _write_deck(tmp_path / "fields").read_text().splitlines()
