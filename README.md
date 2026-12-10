@@ -98,8 +98,8 @@ of the TOUGH2 guide):
 - A record whose NSEQ field is above zero stands for NSEQ more: elements in ELEME (p. 172),
   connections in CONNE (p. 173), sinks and sources in GENER (p. 174; not for TYPE = DELV), and
   initial conditions in INCON (p. 169). The code number in the last two characters of each
-  element name steps by NADD, or in CONNE by NAD1 and NAD2, and every element name that a
-  record stands for is checked.
+  element name steps by NADD, or in CONNE by NAD1 and NAD2. Every element name that a record
+  stands for is checked, except the ones that T035 says were not.
 - INCON gives each element's primary variables in format 4E20.14, four to a record
   (pp. 168-169), and Fortran reads only as many fields as there are values. So only those
   fields must hold numbers: with three primary variables, columns 61-80 are not read, and text
@@ -145,7 +145,7 @@ what it checks (printed page numbers; the guides are listed under [Sources](#sou
 | T032 | ERROR | An ELEME record names a rock type that is not in ROCKS, gives a rock type number that is not a position in ROCKS (numbers count from 1, the first entry in ROCKS), or leaves the rock type blank, which stops TOUGH3. See known limit 3. | Format: TOUGH2 guide, p. 172; for a blank rock type, EOS addenda, p. 89 |
 | T033 | ERROR | An INCON record in a deck without START names an element that is in neither ELEME nor the `--mesh` file. Reported once per name. | Format: TOUGH2 guide, pp. 21 and 162 |
 | T034 | ERROR | An ELEME record's NSEQ and NADD take its code numbers past 99. | Format: TOUGH2 guide, p. 172 |
-| T035 | WARNING | A record with NSEQ above zero has a name that is not three characters and a two-digit code number, or its code numbers go below 0, or, outside ELEME, past 99. The names it stands for are not checked. | Judgment call |
+| T035 | WARNING | A record with NSEQ above zero has a name that is not three characters and a two-digit code number, or its code numbers go below 0, or, outside ELEME, past 99. The tool checks the record's own name and, if the name has a code number, the names it stands for up to code number 99, or down to 0; it does not check the others. | Judgment call |
 | T040 | WARNING | No `--eos` was given, so T041, T043 and T044 did not run. | Judgment call |
 | T041 | ERROR | The `--eos` name is not one of the modules on LBNL's TOUGH3 page: EOS1, EOS2, EOS3, EOS4, EOS5, EOS7, EOS7R, EOS7C, EOS7CA, EOS8, EOS9, EWASG, ECO2N, ECO2M and TMVOC, or EOS7C-ECBM, T2Well-ECO2N and EOS9nT, which the page names as licensed separately. ECO2N_V2, a module name in toughio 1.15.1's table, is accepted too. | Format: TOUGH3 page; toughio's table |
 | T042 | WARNING | Opt-in, only with `--profile geothermal`: the `--eos` name is not EOS1, EOS2 or EWASG. | Judgment call |
@@ -203,9 +203,11 @@ The judgment calls:
   does not say how TOUGH compares names.
 - **T035.** The guide limits code numbers to 99 for ELEME only (p. 172), and gives no rule for
   stepping a name that is not three characters and a two-digit code number, such as the longer
-  names toughio reads. Such a record draws a warning, and the names it stands for, other than
-  its own, are not checked. A blank NADD is read as zero, as Fortran reads a blank field, so
-  the record's names repeat.
+  names toughio reads. Such a record draws a warning. The tool checks the names it can work
+  out: the record's own, and, when its name has a code number, those whose code numbers stay
+  within 0 to 99, so a sequence that runs past 99 is checked up to 99. It does not check the
+  rest. A blank NADD is read as zero, as Fortran reads a blank field, so the record's names
+  repeat.
 - **T031, T040 and T044** report a check that did not run, not a fault in the deck.
 - **T042** carries a geothermal assumption: it treats EOS1, EOS2 and EWASG as the expected
   modules. TOUGH3 is also used for CO2 storage, vadose-zone and waste studies, where other
