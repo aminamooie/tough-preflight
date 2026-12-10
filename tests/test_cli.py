@@ -23,3 +23,12 @@ def test_validate_missing_file_exits_2():
     assert result.exit_code == 2
     assert "error" in result.output.lower()
     assert "Traceback" not in result.output
+
+
+def test_validate_rejects_unknown_profile():
+    """--profile accepts only the names in PROFILES; anything else is a usage error."""
+    result = CliRunner().invoke(app, ["validate", "/no/such/deck.dat", "--profile", "nope"])
+    assert result.exit_code == 2
+    assert "--profile" in result.output and "nope" in result.output
+    assert "could not load deck" not in result.output   # rejected before the deck is read
+    assert "Traceback" not in result.output
