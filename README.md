@@ -94,11 +94,12 @@ numbers of the TOUGH2 guide):
 - A record whose NSEQ field is above zero stands for NSEQ more: elements in ELEME (p. 172),
   connections in CONNE (p. 173), sinks and sources in GENER (p. 174; not for TYPE = DELV), and
   initial conditions in INCON (p. 169). The code number in the last two characters of each
-  name steps by NADD, or in CONNE by NAD1 and NAD2. Every name a record stands for is checked.
+  element name steps by NADD, or in CONNE by NAD1 and NAD2, and every element name that a
+  record stands for is checked.
 - When MULTI sets NKIN, the "number of mass components in INCON data (default is NKIN = NK)"
   (p. 162), the initial conditions in PARAM, INDOM and INCON hold NKIN + 1 primary variables
-  (pp. 162 and 168). toughio 1.15.1 reads NK + 1 there, so the tool reads INCON itself and has toughio
-  read PARAM and INDOM with NKIN + 1.
+  (pp. 162 and 168). toughio 1.15.1 reads NK + 1 there, so the tool reads INCON itself and has
+  toughio read PARAM and INDOM with NKIN + 1.
 
 ## Checks
 
