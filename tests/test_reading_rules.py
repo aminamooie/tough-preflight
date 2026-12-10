@@ -1,0 +1,168 @@
+"""Decks made from examples/valid/INFILE by small edits, each for one rule of how TOUGH reads a
+deck. Before these rules were followed, each deck drew a false finding or missed one."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from tough_preflight.adapter import load_deck
+from tough_preflight.validator import validate
+
+ROOT = Path(__file__).resolve().parents[1]
+VALID = (ROOT / "examples" / "valid" / "INFILE").read_text()
+MESH = ROOT / "examples" / "external-mesh" / "MESH"
+TITLE = VALID.splitlines()[0]
+ENDCY = next(line for line in VALID.splitlines() if line.startswith("ENDCY")) + "\n"
+ELEME_RECORDS = "A11 1          SOIL1       0.1\nA11 2          SOIL1       0.1\n"
+GENER_RECORD = "A11 1INF 1                         COM1"
+CONNE_RECORD = "A11 1A11 2                   3"
+
+
+def edited(*changes: tuple[str, str], text: str = VALID) -> str:
+    for old, new in changes:
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    return text
+
+
+def findings(tmp_path: Path, text: str, eos: str = "EOS3", mesh: Path | None = None):
+    path = tmp_path / "INFILE"
+    path.write_text(text)
+    report = validate(load_deck(path, eos=eos, mesh_path=mesh))
+    return [(f.code, f.severity.value, f.location) for f in report.findings], report.ok
+
+
+def test_the_valid_example(tmp_path):
+    assert findings(tmp_path, VALID) == ([], True)
+
+
+# NSEQ: a record stands for NSEQ more, whose code numbers step by NADD (TOUGH2 guide, p. 172 for
+# ELEME, p. 173 for CONNE, p. 174 for GENER, p. 169 for INCON).
+
+def test_eleme_sequence_defines_the_next_element(tmp_path):
+    text = edited((ELEME_RECORDS, "A11 1    1    1SOIL1       0.1\n"))
+    assert findings(tmp_path, text) == ([], True)
+
+
+def test_eleme_sequence_does_not_hide_an_undefined_element(tmp_path):
+    text = edited((ELEME_RECORDS, "A11 1    1    1SOIL1       0.1\n"),
+                  (CONNE_RECORD, "A11 1A11 3                   3"))
+    assert findings(tmp_path, text) == ([("T030", "warning", "A11 3")], True)
+
+
+def test_eleme_sequence_past_99(tmp_path):
+    """"the maximum permissible code number NE + NSEQ*NADD is <= 99" (p. 172)."""
+    text = edited((ELEME_RECORDS, "A11 1    1    1SOIL1       0.1\n"
+                                  "A1199    1    1SOIL1       0.1\n"))
+    found, ok = findings(tmp_path, text)
+    assert found == [("T034", "error", "A1199")] and not ok
+
+
+@pytest.mark.parametrize(("nseq", "expected"), [
+    (1, []), (2, [("T030", "warning", "A11 3")])])
+def test_gener_sequence(tmp_path, nseq, expected):
+    text = edited((GENER_RECORD, f"A11 1INF 1    {nseq}    1    1          COM1"))
+    assert findings(tmp_path, text) == (expected, True)
+
+
+@pytest.mark.parametrize(("nad2", "expected"), [
+    (-1, []), (1, [("T030", "warning", "A11 3")])])
+def test_conne_sequence(tmp_path, nad2, expected):
+    text = edited((CONNE_RECORD, f"A11 1A11 2    1    1{nad2:5d}    3"))
+    assert findings(tmp_path, text) == (expected, True)
+
+
+def test_incon_sequence_without_start(tmp_path):
+    """Without START, INCON and ELEME correspond one to one (TOUGH2 guide, p. 162)."""
+    assert findings(tmp_path, edited(("\nA11 1\n", "\nA11 1    1    1\n"))) == ([], True)
+    found, ok = findings(tmp_path, edited(("\nA11 1\n", "\nA11 1    2    1\n")))
+    assert found == [("T033", "error", "A11 3")] and not ok
+
+
+def test_incon_sequence_with_start(tmp_path):
+    text = edited(("\nA11 1\n", "\nA11 1    2    1\n"), ("\nMULTI", "\nSTART\nMULTI"))
+    assert findings(tmp_path, text) == ([("T030", "warning", "A11 3")], True)
+
+
+# A blank numeric field reads as zero (Fortran; INCON.2 is format 4E20.14, p. 169).
+
+def test_blank_and_explicit_zero_give_the_same_result(tmp_path):
+    values = "            101300.0                10.3                15.0"
+    blank = VALID.replace(values, "            101300.0                20.0")
+    zero = VALID.replace(values, "            101300.0                20.0                 0.0")
+    assert findings(tmp_path, blank, "EOS1") == findings(tmp_path, zero, "EOS1") == ([], True)
+
+
+def test_a_blank_incon_2_record_is_a_record_of_zeros(tmp_path):
+    values = "            101300.0                10.3                15.0\n"
+    text = edited((f"A11 1\n{values}", "A11 1\n\n"))
+    assert findings(tmp_path, text) == ([], True)
+
+
+def test_a_missing_incon_2_record(tmp_path):
+    values = "            101300.0                10.3                15.0\n"
+    found, ok = findings(tmp_path, edited((f"A11 1\n{values}", "A11 1\n")))
+    assert found == [("T043", "error", "A11 1")] and not ok
+
+
+# Keywords: the first record is the title (p. 19); a keyword starts a block only between
+# blocks, in capitals; nothing after the first ENDCY or ENDFI is read (p. 19).
+
+def test_title_in_mixed_case(tmp_path):
+    assert findings(tmp_path, edited((TITLE, "Connections in a soil column"))) == ([], True)
+
+
+def test_rock_named_like_a_keyword(tmp_path):
+    assert findings(tmp_path, VALID.replace("SOIL1", "CONNE")) == ([], True)
+
+
+def test_title_like_a_terminator_does_not_hide_a_missing_one(tmp_path):
+    text = edited((TITLE, "Endcycle test"), (ENDCY, ""))
+    found, ok = findings(tmp_path, text)
+    assert found == [("T012", "error", None)] and not ok
+
+
+def test_rock_named_like_a_terminator_does_not_hide_a_missing_one(tmp_path):
+    text = edited((ENDCY, "")).replace("SOIL1", "ENDCY")
+    found, ok = findings(tmp_path, text)
+    assert found == [("T012", "error", None)] and not ok
+
+
+def test_records_after_endfi_are_ignored(tmp_path):
+    text = edited(("\nMULTI", "\nSTART\nMULTI"), ("\nINCON----1", "\nENDFI\nINCON----1"),
+                  ("\nA11 1\n", "\nA11 3\n"))
+    assert findings(tmp_path, text) == ([], True)
+    text = edited(("\nENDCY----1", "\nENDFI\nTIMES\nnot an integer\nENDCY----1"))
+    assert findings(tmp_path, text) == ([], True)
+
+
+def test_records_after_endcy_are_ignored(tmp_path):
+    grid = "ELEME----1" + VALID.split("ELEME----1")[1].split("INCON----1")[0]
+    without_grid = VALID.replace(grid, "")
+    assert findings(tmp_path, without_grid + "CONNE\n\nELEME\n\n", mesh=MESH) == ([], True)
+    found, _ = findings(tmp_path, without_grid + "ELEME\nA11 1          SOIL1       0.1\n\n")
+    assert found == [("T031", "warning", None)]
+
+
+def test_title_that_begins_with_a_keyword(tmp_path):
+    found, ok = findings(tmp_path, edited((TITLE, "START OF A TEST")))
+    assert found == [("T010", "warning", None)] and ok
+
+
+# Records shorter than 80 columns read as if padded with blanks (p. 19).
+
+def test_short_param_1_record(tmp_path):
+    text = edited(("     100                       4\n", "     100\n"))
+    assert findings(tmp_path, text) == ([], True)
+
+
+# NKIN (p. 162; EOS addenda, p. 80).
+
+def test_eos7r_deck_started_from_eos7_data(tmp_path):
+    values = "            101300.0                10.3                15.0"
+    eos7 = "            100000.0                 0.1                 0.0                20.0"
+    text = edited(("    2    3    2    6\n", "    5    5    2    8    3\n")).replace(values, eos7)
+    assert findings(tmp_path, text, "EOS7R") == ([], True)
+    found, ok = findings(tmp_path, text.replace(f"\nA11 2\n{eos7}\n", "\nA11 2\n"), "EOS7R")
+    assert found == [("T043", "error", "A11 2")] and not ok

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import toughio
 from toughio._exceptions import ReadError
-from tough_preflight.adapter import LoadError, load_deck
+from tough_preflight.adapter import load_deck
 from tough_preflight.validator import validate
 
 
@@ -79,20 +79,24 @@ def test_multi_block_nkin_is_read(tmp_path: Path):
                     initial_conditions={"AAA 1": values, "AAA 2": values})
     deck = load_deck(p, eos="EOS7")
     assert (deck.multi_nk, deck.multi_nkin) == (3, 2)
-    assert _codes(p, "EOS7") == ["T044"]
+    assert _codes(p, "EOS7") == []
 
 
-def test_known_limit_nkin_deck_that_toughio_cannot_read(tmp_path: Path):
-    """README, known limits: toughio reads NK + 1 values per INCON record despite NKIN."""
+def test_nkin_deck_for_eos7r_started_from_eos7_data(tmp_path: Path):
+    """EOS addenda, Table 9, p. 80: NKIN = NK - 2 initializes EOS7R "from only four EOS7-style
+    variables". toughio 1.15.1 alone reads NK + 1 = 6 values for each element and fails."""
     values = {"values": [1.0e5, 0.1, 0.0, 20.0]}   # EOS7 data for an EOS7R run
     # toughio cannot write for EOS7R, so MULTI (5, 5, 2, 6, 3) is built from its EOS7 defaults.
     p = _write_deck(tmp_path / "eos7r", eos="eos7", n_component=5, isothermal=True,
                     n_component_incon=3,
                     initial_conditions={"AAA 1": values, "AAA 2": values})
     assert "    5    5    2    6    3" in p.read_text()
-    with pytest.raises(LoadError, match="could not load deck .*: failed to parse line") as info:
-        load_deck(p, eos="EOS7R")
-    assert isinstance(info.value.__cause__, ReadError)
+    with pytest.raises(ReadError):
+        toughio.read_input(str(p))
+    deck = load_deck(p, eos="EOS7R")
+    assert (deck.multi_nk, deck.multi_nkin) == (5, 3)
+    assert [i.records for i in deck.initial_conditions] == [1, 1]
+    assert _codes(p, "EOS7R") == []
 
 
 def test_deck_written_without_a_title_draws_no_t010(tmp_path: Path):
@@ -109,21 +113,27 @@ def test_title_in_mixed_case_that_starts_like_a_keyword(tmp_path: Path):
 
 
 def test_deck_whose_first_record_is_a_block(tmp_path: Path):
+    """The first record is the title (TOUGH2 guide, p. 19), so ROCKS is not read, and its rock
+    types are not defined."""
     lines = _write_deck(tmp_path / "titled").read_text().splitlines()
     q = tmp_path / "headless"
     q.write_text("\n".join(lines[1:]) + "\n")           # the title line removed
     assert q.read_text().startswith("ROCKS")
-    assert _codes(q, "EOS1") == ["T010"]
+    assert _codes(q, "EOS1") == ["T010", "T011", "T032", "T032"]
 
 
-def test_known_limit_title_that_starts_with_a_keyword_in_capitals(tmp_path: Path):
-    """README, known limit 2: toughio reads such a title as the block it starts with."""
+def test_title_that_starts_with_a_keyword_in_capitals(tmp_path: Path):
+    """README, known limit 2: toughio alone reads such a title as the block it starts with; the
+    tool reads it as the title and warns."""
     p = _write_deck(tmp_path / "start", title="START OF A TEST")
     assert toughio.read_input(str(p))["start"] is True
+    assert load_deck(p, eos="EOS1").has_start is False
     assert _codes(p, "EOS1") == ["T010"]
     q = _write_deck(tmp_path / "rocks", title="ROCKS AND SOIL")
-    with pytest.raises(LoadError, match="failed to parse line 2"):
-        load_deck(q, eos="EOS1")
+    with pytest.raises(ReadError, match="failed to parse line 2"):
+        toughio.read_input(str(q))
+    assert load_deck(q, eos="EOS1").rocks == ["POMED"]
+    assert _codes(q, "EOS1") == ["T010"]
 
 
 def test_numbered_rock_types(tmp_path: Path):
@@ -175,7 +185,7 @@ def test_deck_whose_rock_types_are_all_blank_draws_t032_for_each(tmp_path: Path)
 
 
 def test_known_limit_material_fields_read_as_numbers(tmp_path: Path):
-    """README, known limit 5: toughio reads a whole number with blanks around it as a number."""
+    """README, known limit 3: toughio reads a whole number with blanks around it as a number."""
     lines = _write_deck(tmp_path / "fields").read_text().splitlines()
     row = lines.index(next(x for x in lines if x.startswith("ELEME"))) + 1   # record AAA 1
     assert lines[row].startswith("AAA 1")

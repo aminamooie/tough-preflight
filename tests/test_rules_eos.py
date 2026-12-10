@@ -39,58 +39,71 @@ def test_geothermal_profile_leaves_missing_and_unknown_eos_to_t040_t041(make_dec
     assert check_geothermal_eos(make_deck(eos="EOSZ")) == []
 
 
-def test_incon_count_mismatch(make_deck):
-    d = make_deck(eos="EOS1", initial_conditions=[InitialCondition("AAA01", 4)])  # EOS1 wants 2
-    assert "T043" in _c(check_eos(d))
+def _incon(*records):
+    return [InitialCondition(f"AAA0{i}", n) for i, n in enumerate(records, start=1)]
 
 
-def _incon(*counts):
-    return [InitialCondition(f"AAA0{i}", n) for i, n in enumerate(counts, start=1)]
+def test_missing_record_of_primary_variables(make_deck):
+    fs = check_eos(make_deck(eos="EOS1", initial_conditions=_incon(1, 0)))
+    assert [(f.code, f.severity, f.location) for f in fs] == [("T043", Severity.ERROR, "AAA02")]
+    assert fs[0].message == ("INCON for 'AAA02' gives no record of primary variables; EOS 'EOS1' "
+                             "has 2, which take 1 record of four values (TOUGH2 guide, p. 169)")
 
 
-def test_eos7_and_eos8_carry_four_values_without_multi(make_deck):
+def test_eos7_and_eos8_take_one_record_without_multi(make_deck):
     # Default NK = 3 for both, isothermal by default; temperature is still the 4th variable.
     for name in ("EOS7", "EOS8"):
-        assert check_eos(make_deck(eos=name, initial_conditions=_incon(4, 4))) == [], name
-        fs = check_eos(make_deck(eos=name, initial_conditions=_incon(4, 3)))
+        assert check_eos(make_deck(eos=name, initial_conditions=_incon(1, 1))) == [], name
+        fs = check_eos(make_deck(eos=name, initial_conditions=_incon(1, 0)))
         assert [f.code for f in fs] == ["T043"] and fs[0].location == "AAA02", name
-        assert "expects 4" in fs[0].message
+        assert "has 4, which take 1 record" in fs[0].message
+
+
+def test_more_than_four_variables_take_two_records(make_deck):
+    """PARAM.4: "When more than four primary variables are used more than one line (record)
+    must be provided" (TOUGH2 guide, p. 168). EOS7R has NK = 5, so six."""
+    assert check_eos(make_deck(eos="EOS7R", initial_conditions=_incon(2, 2))) == []
+    fs = check_eos(make_deck(eos="EOS7R", initial_conditions=_incon(2, 1)))
+    assert [f.code for f in fs] == ["T043"]
+    assert "gives 1 record of primary variables; EOS 'EOS7R' has 6, which take 2 records" \
+        in fs[0].message
 
 
 def test_multi_nk_sets_the_count(make_deck):
-    d = make_deck(eos="EOS4", multi_nk=1, initial_conditions=_incon(2))   # water only
+    d = make_deck(eos="EOS7R", multi_nk=3, initial_conditions=_incon(1))   # 4 variables
     assert check_eos(d) == []
-    d = make_deck(eos="EOS4", multi_nk=1, initial_conditions=_incon(3))
-    assert _c(check_eos(d)) == ["T043"]
+    fs = check_eos(make_deck(eos="EOS7R", multi_nk=3, initial_conditions=_incon(0)))
+    assert "EOS 'EOS7R' with NK = 3 has 4" in fs[0].message
 
 
-def test_isothermal_multi_keeps_the_count(make_deck):
-    # EOS3 with MULTI (2, 2, 2, 6): NEQ = NK, but INCON still gives (P, X, T).
-    d = make_deck(eos="EOS3", multi_nk=2, initial_conditions=_incon(3, 3))
+def test_nkin_sets_the_count(make_deck):
+    """NKIN is the "number of mass components in INCON data" (TOUGH2 guide, p. 162); EOS7R
+    started from EOS7 data uses NKIN = NK - 2 (EOS addenda, Table 9, p. 80)."""
+    d = make_deck(eos="EOS7R", multi_nk=5, multi_nkin=3, initial_conditions=_incon(1))
     assert check_eos(d) == []
+    fs = check_eos(make_deck(eos="EOS7R", multi_nk=5, multi_nkin=3, initial_conditions=_incon(0)))
+    assert [f.code for f in fs] == ["T043"]
+    assert "EOS 'EOS7R' with NKIN = 3 has 4" in fs[0].message
 
 
-def test_eos9_carries_one_value(make_deck):
+def test_eos9_has_one_variable(make_deck):
     assert check_eos(make_deck(eos="EOS9", initial_conditions=_incon(1))) == []
-    assert _c(check_eos(make_deck(eos="EOS9", initial_conditions=_incon(2)))) == ["T043"]
+    assert _c(check_eos(make_deck(eos="EOS9", initial_conditions=_incon(0)))) == ["T043"]
 
 
-def test_tmvoc_is_known_but_its_counts_are_not_checked(make_deck):
-    fs = check_eos(make_deck(eos="TMVOC", initial_conditions=_incon(2, 7)))
+def test_names_added_by_nseq_are_not_counted(make_deck):
+    d = make_deck(eos="EOS1", initial_conditions=[InitialCondition("AAA01", 1),
+                                                  InitialCondition("AAA02")])
+    assert check_eos(d) == []
+
+
+def test_tmvoc_is_known_but_its_records_are_not_checked(make_deck):
+    fs = check_eos(make_deck(eos="TMVOC", initial_conditions=_incon(1, 0)))
     assert [f.code for f in fs] == ["T044"] and fs[0].severity is Severity.INFO
     assert check_eos(make_deck(eos="TMVOC", initial_conditions=[])) == []
 
 
-def test_nkin_other_than_nk_is_not_checked(make_deck):
-    # EOS7R started from EOS7 data: MULTI (5, 5, 2, 8, 3).
-    d = make_deck(eos="EOS7R", multi_nk=5, multi_nkin=3, initial_conditions=_incon(4))
-    fs = check_eos(d)
-    assert [f.code for f in fs] == ["T044"] and "NKIN = 3" in fs[0].message
-    d = make_deck(eos="EOS7R", multi_nk=5, multi_nkin=5, initial_conditions=_incon(6))
-    assert check_eos(d) == []
-
-
-def test_toughio_only_module_name_is_known_but_not_counted(make_deck):
-    fs = check_eos(make_deck(eos="ECO2N_V2", initial_conditions=_incon(4)))
+def test_toughio_only_module_name_is_known_but_not_checked(make_deck):
+    fs = check_eos(make_deck(eos="ECO2N_V2", initial_conditions=_incon(1)))
     assert [f.code for f in fs] == ["T044"] and "ECO2N_V2" in fs[0].message
     assert check_eos(make_deck(eos="ECO2N_V2", initial_conditions=[])) == []

@@ -23,7 +23,19 @@ class Generator:
 @dataclass
 class InitialCondition:
     element: str
-    n_values: int
+    # How many records of primary variables follow the element's INCON.1 record, counted up to
+    # the number its variables need. None when that number is not known, and for the names an
+    # NSEQ sequence adds, which share the first name's records.
+    records: int | None = None
+
+
+@dataclass
+class SequenceIssue:
+    """A record with NSEQ > 0 whose names could not all be worked out (see names.expand)."""
+    block: str          # ELEME, CONNE, GENER or INCON
+    name: str           # the record's name, or its two names for CONNE
+    nseq: int
+    problem: str        # "no code number", "past 99" or "below 0"
 
 
 @dataclass
@@ -31,8 +43,10 @@ class Deck:
     # The deck's first line. The first record of a deck is its title, and a blank title is
     # allowed (TOUGH2 guide, pp. 19 and 160). None when the deck was not read from a file.
     title_record: str | None = None
+    # The blocks in the order they start, up to the first ENDCY or ENDFI.
     block_order: list[str] = field(default_factory=list)
     has_terminator: bool = False
+    has_start: bool = False
     eos: str | None = None
     multi_nk: int | None = None     # NK from the MULTI block, if the deck has one
     multi_nkin: int | None = None   # NKIN from the MULTI block, if given
@@ -41,4 +55,5 @@ class Deck:
     connections: list[Connection] = field(default_factory=list)
     generators: list[Generator] = field(default_factory=list)
     initial_conditions: list[InitialCondition] = field(default_factory=list)
+    sequence_issues: list[SequenceIssue] = field(default_factory=list)
     uses_external_mesh: bool = False

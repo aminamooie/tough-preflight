@@ -15,6 +15,11 @@ def test_aggregates(make_deck):
     assert {"T010", "T012", "T041"} <= {f.code for f in r.findings}
 
 
+def test_warnings_alone_pass(make_deck):
+    r = validate(make_deck(title_record="START OF A TEST"))
+    assert r.ok and [f.code for f in r.findings] == ["T010"]
+
+
 def test_t042_is_not_a_default_rule(make_deck):
     assert validate(make_deck(eos="ECO2N", initial_conditions=[])).findings == []
 

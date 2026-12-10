@@ -12,7 +12,7 @@ def make_deck():
             elements=[Element("AAA01","POMED"), Element("AAA02","POMED")],
             connections=[Connection("AAA01","AAA02")],
             generators=[Generator("AAA01","WEL01")],
-            initial_conditions=[InitialCondition("AAA01", 2)],
+            initial_conditions=[InitialCondition("AAA01", 1)],
             uses_external_mesh=False)
         base.update(ov)
         return Deck(**base)

@@ -13,24 +13,32 @@ def check_eos(deck: Deck) -> list[Finding]:
         return [Finding("T041", Severity.ERROR, f"unknown EOS module '{deck.eos}'")]
     if not deck.initial_conditions:
         return []
-    if deck.multi_nkin and deck.multi_nkin != deck.multi_nk:
-        # NKIN is the number of components the INCON data describe (TOUGH2 guide, p. 162).
-        # The guides do not give the number of INCON values for that case in general.
+    count = SCHEMA.incon_variable_count(deck.eos, deck.multi_nk, deck.multi_nkin)
+    if count is None:
         return [Finding("T044", Severity.INFO,
-                        f"INCON value counts not checked: MULTI sets NKIN = {deck.multi_nkin} "
-                        f"(NK = {deck.multi_nk})")]
-    expected = SCHEMA.incon_value_count(deck.eos, deck.multi_nk)
-    if expected is None:
-        return [Finding("T044", Severity.INFO,
-                        f"INCON value counts not checked: no documented count for "
-                        f"EOS '{deck.eos}'")]
+                        f"INCON records not checked: no documented number of primary variables "
+                        f"for EOS '{deck.eos}'")]
+    # INCON.2 is format 4E20.14, four values to a record, and an element with more than four
+    # primary variables needs more than one record (TOUGH2 guide, pp. 168-169). A record's
+    # blank fields read as zero, so only a missing record shows that values are missing.
+    needed = -(-count // 4)
+    source = f"EOS '{deck.eos}'"
+    if count != SCHEMA.incon_variable_count(deck.eos):      # MULTI changed the default
+        source += (f" with NKIN = {deck.multi_nkin}" if deck.multi_nkin
+                   else f" with NK = {deck.multi_nk}")
     out: list[Finding] = []
     for ic in deck.initial_conditions:
-        if ic.n_values and ic.n_values != expected:
+        if ic.records is not None and ic.records < needed:
             out.append(Finding("T043", Severity.ERROR,
-                f"INCON for '{ic.element}' has {ic.n_values} values; "
-                f"EOS '{deck.eos}' expects {expected}", location=ic.element))
+                f"INCON for '{ic.element}' gives {_records(ic.records)} of primary variables; "
+                f"{source} has {count}, which take {_records(needed)} of four values (TOUGH2 "
+                f"guide, p. 169)",
+                location=ic.element))
     return out
+
+
+def _records(n: int) -> str:
+    return "no record" if n == 0 else "1 record" if n == 1 else f"{n} records"
 
 
 def check_geothermal_eos(deck: Deck) -> list[Finding]:

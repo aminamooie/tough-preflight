@@ -17,7 +17,7 @@ def test_human():
 
 
 def test_human_counts_notes_only_when_there_are_some():
-    note = Finding("T044", Severity.INFO, "INCON value counts not checked")
+    note = Finding("T044", Severity.INFO, "INCON records not checked")
     out, code = render_report(ValidationReport([note]), False)
     assert out.endswith("1 finding(s): 0 error(s), 0 warning(s), 1 note(s)") and code == 0
     out, _ = render_report(ValidationReport([]), False)
@@ -90,7 +90,12 @@ def test_file_that_is_not_a_deck_gives_a_reason(tmp_path):
     notes = tmp_path / "notes.txt"
     notes.write_text("Some notes about a run.\n")
     assert _load_error(str(notes)).endswith(
-        "': no line starts with a block keyword such as ROCKS, ELEME or ENDCY")
+        "': no line after the title starts with a block keyword such as ROCKS, ELEME or ENDCY")
+
+
+def test_empty_mesh_option_is_refused():
+    assert _load_error(VALID, "--mesh", "") == (
+        "error: could not load MESH file '': no file name was given")
 
 
 def test_error_without_a_message_is_reported_by_type(monkeypatch):

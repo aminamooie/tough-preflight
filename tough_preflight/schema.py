@@ -26,11 +26,11 @@ TOUGHIO_ONLY_EOS = frozenset({"eco2n_v2"})
 KNOWN_EOS = LBNL_EOS | TOUGHIO_ONLY_EOS
 
 # T043. The default number of mass components, NK, of each module whose summary table
-# lists its primary variables. An INCON record carries NK + 1 primary variables
-# (TOUGH2 guide, Eq. 4, p. 11). NEQ = NK, which turns the energy balance off, does not
-# change that: the last primary variable must then be temperature, and it is still given
-# (TOUGH2 guide, pp. 15-16; EOS addenda, p. 33). A MULTI block replaces the default NK
-# (TOUGH2 guide, p. 162).
+# lists its primary variables. INCON gives NK + 1 primary variables per element
+# (TOUGH2 guide, Eq. 4, p. 11), four to a record (format 4E20.14, p. 169). NEQ = NK, which
+# turns the energy balance off, does not change that: the last primary variable must then be
+# temperature, and it is still given (TOUGH2 guide, pp. 15-16; EOS addenda, p. 33). A MULTI
+# block replaces the default NK, and its NKIN the number in INCON (TOUGH2 guide, p. 162).
 DEFAULT_NK: dict[str, int] = {
     "eos1": 1,   # EOS addenda, Table 1, p. 3
     "eos2": 2,   # EOS addenda, Table 5, p. 26
@@ -59,17 +59,24 @@ class ToughSchema:
     def is_geothermal_eos(self, name: str) -> bool:
         return name.lower() in GEOTHERMAL_EOS
 
-    def incon_value_count(self, name: str, n_components: int | None = None) -> int | None:
-        """How many values an INCON record carries for this module, or None if not known here.
+    def incon_variable_count(self, name: str, nk: int | None = None,
+                             nkin: int | None = None) -> int | None:
+        """How many primary variables INCON gives each element, or None if not known here.
 
-        n_components is NK from the deck's MULTI block, when the deck has one.
+        nk and nkin are NK and NKIN from the deck's MULTI block, when it has one. NKIN is the
+        "number of mass components in INCON data (default is NKIN = NK)" (TOUGH2 guide, p. 162),
+        and the initial conditions then hold NKIN + 1 primary variables (PARAM.4, p. 168). The
+        EOS addenda give one use: EOS7R (NK = 5) with NKIN = NK - 2 initializes "from only four
+        EOS7-style variables" (Table 9, p. 80).
         """
         key = name.lower()
         if key in FIXED_INCON_COUNT:
             return FIXED_INCON_COUNT[key]
         if key not in DEFAULT_NK:
             return None
-        return (n_components or DEFAULT_NK[key]) + 1
+        if nkin:
+            return nkin + 1
+        return (nk or DEFAULT_NK[key]) + 1
 
 
 SCHEMA = ToughSchema()
