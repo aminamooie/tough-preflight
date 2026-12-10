@@ -371,11 +371,12 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install -e '.[dev]'
 ruff check .
+ruff format --check .
 pytest
 ```
 
-The CI workflow (`.github/workflows/ci.yml`) runs `ruff check` and `pytest` on Python 3.11,
-3.12, 3.13 and 3.14.
+The CI workflow (`.github/workflows/ci.yml`) runs `ruff check`, `ruff format --check` and
+`pytest` on Python 3.11, 3.12, 3.13 and 3.14.
 
 ## Where it came from
 
