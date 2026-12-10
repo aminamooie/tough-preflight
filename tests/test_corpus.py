@@ -185,12 +185,15 @@ def test_deck_whose_rock_types_are_all_blank_draws_t032_for_each(tmp_path: Path)
 
 
 def test_known_limit_material_fields_read_as_numbers(tmp_path: Path):
-    """README, known limit 3: toughio reads a whole number with blanks around it as a number."""
+    """README, known limit 3: toughio reads a whole number with blanks around it as a number,
+    so the tool reads the field itself, by the guide's rule (p. 172)."""
     lines = _write_deck(tmp_path / "fields").read_text().splitlines()
     row = lines.index(next(x for x in lines if x.startswith("ELEME"))) + 1   # record AAA 1
     assert lines[row].startswith("AAA 1")
-    for field, expected in [("1    ", 1), ("  123", 123), ("1 2  ", "1 2")]:
+    for field, by_toughio, by_the_tool in [("1    ", 1, "1"), ("  123", 123, "123"),
+                                           ("1 2  ", "1 2", "1 2"), ("    1", 1, 1)]:
         edited = lines[:row] + [lines[row][:15] + field + lines[row][20:]] + lines[row + 1:]
         q = tmp_path / "edited"
         q.write_text("\n".join(edited) + "\n")
-        assert toughio.read_input(str(q))["elements"]["AAA 1"]["material"] == expected, field
+        assert toughio.read_input(str(q))["elements"]["AAA 1"]["material"] == by_toughio, field
+        assert load_deck(q).elements[0].rock == by_the_tool, field

@@ -233,6 +233,39 @@ def test_mesh_elements_and_connections_are_added(tmp_path):
     assert [(c.element_1, c.element_2) for c in deck.connections] == [("A11 1", "A11 2")]
 
 
+# Rock types in ELEME, columns 16-20 (p. 172)
+
+@pytest.mark.parametrize(("field", "rock"), [
+    ("SOIL1", "SOIL1"), ("9    ", "9"), ("  123", "123"), ("1 2  ", "1 2"), (" 12  ", "12"),
+    ("    1", 1), ("   01", 1), ("   1 ", 1), ("   12", 12), ("     ", None)])
+def test_a_rock_type_is_a_number_only_by_the_guides_rule(tmp_path, field, rock):
+    """"If the first three characters are blanks and the last two characters are numbers then
+    they indicate the sequence number of the domain as entered in ROCKS"; the MESH file TOUGH2
+    writes gives domain 1 as "    1" (p. 81, Figure 12)."""
+    deck = load(tmp_path, edited(("A11 1          SOIL1", f"A11 1          {field}")))
+    assert [(e.name, e.rock) for e in deck.elements] == [("A11 1", rock), ("A11 2", "SOIL1")]
+
+
+def test_rock_types_are_read_from_their_columns_for_longer_names(tmp_path):
+    """toughio reads names of six to nine characters (README, known limit 1); MA1 and MA2 are
+    then still columns 16-20."""
+    rock = "9             2600.0      0.35   1.0e-12   1.0e-12   1.0e-12       1.8     900.0"
+    text = (f"six-character names\nROCKS\n{rock}\n\nELEME\n"
+            "A11 10         9           0.1\nA11 20         9           0.1\n\nCONNE\n"
+            "A11 10A11 20                 3      0.05      0.05       1.0       1.0\n\nENDCY\n")
+    deck = load(tmp_path, text)
+    assert deck.rocks == ["9"]
+    assert [(e.name, e.rock) for e in deck.elements] == [("A11 10", "9"), ("A11 20", "9")]
+
+
+def test_a_repeated_element_takes_its_last_records_rock_type(tmp_path):
+    """As toughio keeps a repeated element: one element, with its last record's fields."""
+    again = "A11 1          9           0.1\n"
+    deck = load(tmp_path, edited(("A11 2          SOIL1       0.1\n",
+                                  f"A11 2          SOIL1       0.1\n{again}")))
+    assert [(e.name, e.rock) for e in deck.elements] == [("A11 1", "9"), ("A11 2", "SOIL1")]
+
+
 # NKIN (p. 162; EOS addenda, p. 80)
 
 def _eos7r_from_eos7(param_4: str = "\n\n") -> str:

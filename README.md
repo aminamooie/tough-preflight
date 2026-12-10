@@ -108,6 +108,13 @@ numbers of the TOUGH2 guide):
   (p. 162), the initial conditions in PARAM, INDOM and INCON hold NKIN + 1 primary variables
   (pp. 162 and 168). toughio 1.15.1 reads NK + 1 there, so the tool reads INCON itself and has
   toughio read PARAM and INDOM with NKIN + 1.
+- A rock type in ELEME, MA1 and MA2 in columns 16-20, is "the sequence number of the domain as
+  entered in ROCKS" when "the first three characters are blanks and the last two characters
+  are numbers", and otherwise a name (p. 172). The MESH file that TOUGH2 writes gives domain 1
+  as `    1`, with a blank before the digit (p. 81, Figure 12); the tool reads a blank after the
+  digit, as in `   1 `, the same way. So `    1` and `   01` are number 1, while `9    ` and
+  `  123` are names. toughio 1.15.1 reads all four as numbers, so the tool reads the field
+  itself (known limit 3).
 
 ## Checks
 
@@ -143,8 +150,9 @@ What the guides say for T012, T020, T032, T033 and T034:
   except that block ELEME, if present, must precede block CONNE" (p. 19). T020 checks only
   that exception; no other order is checked.
 - **T032.** A rock type is "a five-character material identifier corresponding to one of the
-  reservoir domains as specified in block ROCKS"; three blanks and two digits "indicate the
-  sequence number of the domain as entered in ROCKS" (TOUGH2 guide, p. 172). For a blank rock
+  reservoir domains as specified in block ROCKS", and "If the first three characters are
+  blanks and the last two characters are numbers then they indicate the sequence number of the
+  domain as entered in ROCKS" (TOUGH2 guide, p. 172; see How it reads a deck). For a blank rock
   type the guides differ, and T032 follows TOUGH3: "If no material information is provided, an
   error message will be printed out (see Figure 3), and the simulation will stop running" (EOS
   addenda, p. 89). Figure 3 shows the message
@@ -240,10 +248,13 @@ release.
    keyword in capitals as that block. The tool therefore gives toughio a blank line in its place
    and keeps the title itself. It cannot tell a title such as "START OF A TEST" from a START
    record in a deck whose title line is missing, so it reports T010, a warning, for both.
-3. **Rock type numbers.** The TOUGH2 guide describes a rock type number as three blanks
-   followed by two digits (p. 172). toughio reads any material field that holds one whole
-   number with blanks around it, such as `1    ` or `  123`, as a number, and T032 treats it as
-   a position in ROCKS.
+3. **Rock types.** A rock type in ELEME is a number only by the guide's rule (p. 172): three
+   blanks, then two digits, or one digit and one blank in either order (see How it reads a
+   deck). toughio 1.15.1 reads any field that holds one whole number, such as `9    ` or
+   `  123`, as a number, so the tool reads columns 16-20 itself, in the deck and in the
+   `--mesh` file. A name is compared with the names in ROCKS without its leading and trailing
+   blanks, as toughio keeps those names, so ` SOIL` and `SOIL ` count as the same; the guide
+   does not say how TOUGH compares them.
 4. **Repeated blocks.** toughio 1.15.1 reads only the first block of each keyword, and so does
    the tool. If a deck has two GENER blocks, for example, the second is not checked, and a
    record in it that begins with a block keyword is taken for one.
@@ -260,9 +271,9 @@ Berkeley National Laboratory. Page numbers are the printed ones.
   LBNL-43134, 1999. NK + 1 primary variables: Eq. 4, p. 11. NEQ = NK: pp. 15-16. Title
   record, keywords, records of up to 80 characters in fixed format, ENDCY and ENDFI, block
   order: p. 19, Table 5 on p. 20, and pp. 78, 160 and 176. START and INCON: pp. 19, 21, 162 and
-  168-169. MULTI and NKIN: pp. 162 and 168. ELEME names, sequences and rock types: p. 172.
-  CONNE and GENER names and sequences: pp. 173-174. Blocks that end on "+++": pp. 169, 174 and
-  176.
+  168-169. MULTI and NKIN: pp. 162 and 168. ELEME names, sequences and rock types: p. 172, and
+  the MESH file of Figure 12, p. 81. CONNE and GENER names and sequences: pp. 173-174. Blocks
+  that end on "+++": pp. 169, 174 and 176.
 - **EOS addenda**: *Some Equation of State Modules for TOUGH3*, listed as the TOUGH3 Addenda on
   the TOUGH3 page. Summary tables: EOS1 p. 3, EOS2 p. 26, EOS3 p. 34, EOS4 p. 48, EOS5 p. 61
   (its table is titled "Summary of EOS3"), EOS7 p. 69, EOS7R p. 80, EOS8 p. 99, EOS9 p. 109,

@@ -19,7 +19,8 @@ A keyword counts only where a block can start. Where each block ends is left to 
 readers: the records that toughio's block loop reads between blocks are noted (_read_toughio),
 and only those can start a block, so a rock named CONNE or ENDCY is data. INCON is read here
 instead of by toughio, with its NSEQ and NADD fields and the number of records that each
-element's primary variables take (pp. 168-169).
+element's primary variables take (pp. 168-169). So is the rock type in each ELEME record, which
+toughio can read as a number where the guide reads a name (p. 172; _material).
 """
 from __future__ import annotations
 
@@ -48,6 +49,9 @@ RECORD_LENGTH = 80
 # The widths of NSEQ and NADD in INCON.1, by name length, as toughio 1.15.1 reads them. For
 # five-character names this is the guide's format (A3, I2, 2I5, E15.9), p. 168.
 _INCON_SEQUENCE_FIELDS = {5: (5, 5), 6: (5, 4), 7: (4, 4), 8: (4, 3), 9: (3, 3)}
+# MA1 and MA2 in ELEME.1, format (A3, I2, 2I5, A3, A2, 6E10.4), are columns 16-20 (TOUGH2 guide,
+# p. 172). toughio 1.15.1 reads them there for every name length (block_to_format["ELEME"]).
+_MATERIAL_COLUMNS = slice(15, 20)
 # A Fortran integer, and a Fortran real in an E20.14 field, once their blanks are dropped. A
 # real is 1.5, 1.5E3, 1.5D3, or 1.5+3 (an exponent without its letter), each with an optional
 # sign.
@@ -78,6 +82,25 @@ def _variables_record(record: str, fields: int) -> bool:
                 and field.lstrip("+-").upper() not in ("INF", "INFINITY", "NAN"):
             return False
     return True
+
+
+def _material(field: str) -> str | int | None:
+    """An ELEME record's MA1 and MA2, columns 16-20, as the TOUGH2 guide reads them (p. 172).
+
+    "If the first three characters are blanks and the last two characters are numbers then they
+    indicate the sequence number of the domain as entered in ROCKS"; any other field is a name,
+    such as '9    ' or '  123'. The MESH file that TOUGH2 writes gives domain 1 as '    1'
+    (p. 81, Figure 12), so a blank may stand before the digit; one after it, as in '   1 ', is
+    read the same way, a choice of this tool's. A name is returned without its leading and
+    trailing blanks, as toughio keeps the names in ROCKS. A blank field is None: TOUGH3 stops
+    on it (EOS addenda, p. 89; T032).
+    """
+    if not field.strip():
+        return None
+    digits = field[3:].replace(" ", "")
+    if field[:3] == "   " and digits.isascii() and digits.isdigit():
+        return int(digits)
+    return field.strip()
 
 
 def _name_length(record: str) -> int:
@@ -278,14 +301,42 @@ def _read_incon(records: list[str], start: int, end: int, name_length: int | Non
     return elements, issues
 
 
-def _elements(parsed: dict, issues: list[SequenceIssue]) -> list[Element]:
+def _materials(file: _File) -> dict[str, str]:
+    """Columns 16-20 of each record in the file's ELEME block, by element name.
+
+    The block's records run to the first blank record, or +++ record, which toughio is given as
+    a blank one: where toughio's ELEME reader stops. Each name is made as that reader makes it
+    (toughio 1.15.1, _read_eleme: the name field without its blanks, aligned right to the name
+    length, then without its leading blanks if it is all letters), so that it is the name of
+    toughio's element; a later record of the same name replaces an earlier one, as in toughio's
+    dict. The name length is that of toughio's longest name, which is its name length unless
+    every name is all letters; an element whose name is not found here keeps toughio's reading
+    of the field (_elements).
+    """
+    elements = file.parsed.get("elements") or {}
+    start = file.structure.starts.get("ELEME")
+    if not elements or start is None:
+        return {}
+    length = max(len(name) for name in elements)
+    fields: dict[str, str] = {}
+    for record in file.records[start:]:
+        if not record.strip() or record.startswith("+++"):
+            break
+        name = f"{record[:length].strip():>{length}}"
+        fields[name.lstrip() if name.lstrip().isalpha() else name] = record[_MATERIAL_COLUMNS]
+    return fields
+
+
+def _elements(parsed: dict, materials: dict[str, str],
+              issues: list[SequenceIssue]) -> list[Element]:
     out: list[Element] = []
     for name, props in (parsed.get("elements") or {}).items():
         props = props or {}
+        rock = _material(materials[name]) if name in materials else props.get("material")
         names, problem = expand(name, props.get("nseq"), props.get("nadd"))
         if problem:
             issues.append(SequenceIssue("ELEME", name, props.get("nseq") or 0, problem))
-        out += [Element(other, props.get("material")) for other in names]
+        out += [Element(other, rock) for other in names]
     return out
 
 
@@ -342,15 +393,18 @@ def load_deck(path: str | Path, eos: str | None = None,
     if mesh_path is not None and str(mesh_path) == "":
         raise LoadError("could not load MESH file '': no file name was given")
     deck = _load(path, "deck", titled=True)
-    mesh = _load(mesh_path, "MESH file", titled=False).parsed if mesh_path is not None else {}
+    mesh = _load(mesh_path, "MESH file", titled=False) if mesh_path is not None else None
+    mesh_parsed = mesh.parsed if mesh else {}
     # Names are as long as the first element's, in the deck or else in the MESH file; toughio
     # reads all of a file's names at one length (README, known limit 1).
-    first_names = [*(deck.parsed.get("elements") or {}), *(mesh.get("elements") or {})]
+    first_names = [*(deck.parsed.get("elements") or {}), *(mesh_parsed.get("elements") or {})]
     name_length = len(first_names[0]) if first_names else None
     issues: list[SequenceIssue] = []
-    elements = _elements(deck.parsed, issues) + _elements(mesh, issues)
+    elements = _elements(deck.parsed, _materials(deck), issues)
+    if mesh:
+        elements += _elements(mesh.parsed, _materials(mesh), issues)
     connections = (_connections(deck.parsed, name_length or 5, issues)
-                   + _connections(mesh, name_length or 5, issues))
+                   + _connections(mesh_parsed, name_length or 5, issues))
     generators = _generators(deck.parsed, issues)
     starts, terminator = deck.structure.starts, deck.structure.terminator
     nk, nkin = deck.structure.multi or (None, None)

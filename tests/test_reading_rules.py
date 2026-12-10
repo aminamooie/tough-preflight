@@ -213,3 +213,28 @@ def test_a_count_from_multi_alone_checks_only_the_first_field(tmp_path):
     text = text.replace(VALUES, "            101300.0a note in columns 21-40")
     assert findings(tmp_path, text, None) == ([("T040", "warning", None)], True)
     assert findings(tmp_path, text, "EOS9") == ([], True)
+
+
+# A rock type is a number only when "the first three characters are blanks and the last two
+# characters are numbers" (p. 172); TOUGH2's own MESH file writes domain 1 as "    1" (p. 81).
+
+@pytest.mark.parametrize("name", ["9    ", "  123", "12345", " 12  "])
+def test_a_rock_name_that_looks_like_a_number(tmp_path, name):
+    """Every SOIL1 replaced by a name such as 9 and four blanks."""
+    assert findings(tmp_path, VALID.replace("SOIL1", name)) == ([], True)
+
+
+@pytest.mark.parametrize(("field", "expected"), [
+    ("    1", []), ("   01", []), ("   1 ", []),
+    ("    2", [("T032", "error", "A11 1"), ("T032", "error", "A11 2")])])
+def test_a_rock_type_number(tmp_path, field, expected):
+    text = edited((ELEME_RECORDS, f"A11 1          {field}       0.1\n"
+                                  f"A11 2          {field}       0.1\n"))
+    assert findings(tmp_path, text) == (expected, not expected)
+
+
+def test_a_rock_name_that_looks_like_a_number_in_a_mesh_file(tmp_path):
+    mesh = tmp_path / "MESH"
+    mesh.write_text(MESH.read_text().replace("SOIL1", "9    "))
+    deck = (ROOT / "examples" / "external-mesh" / "INFILE").read_text().replace("SOIL1", "9    ")
+    assert findings(tmp_path, deck, mesh=mesh) == ([("T033", "error", "A11 3")], False)
