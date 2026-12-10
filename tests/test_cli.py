@@ -1,8 +1,14 @@
 from __future__ import annotations
 import json
+import re
+from pathlib import Path
+import toughio
 from typer.testing import CliRunner
+from tough_preflight import __version__
 from tough_preflight.cli import app, render_report
 from tough_preflight.findings import Finding, Severity, ValidationReport
+
+VALID = str(Path(__file__).resolve().parents[1] / "examples" / "valid" / "INFILE")
 
 
 def test_human():
@@ -40,3 +46,70 @@ def test_validate_rejects_unknown_profile():
     assert "--profile" in result.output and "nope" in result.output
     assert "could not load deck" not in result.output   # rejected before the deck is read
     assert "Traceback" not in result.output
+
+
+def _load_error(*args: str) -> str:
+    """Run the CLI on a file that cannot be read; return its one-line message."""
+    result = CliRunner().invoke(app, ["validate", *args])
+    assert result.exit_code == 2, result.output
+    assert "Traceback" not in result.output
+    return result.output.strip()
+
+
+def test_missing_mesh_names_the_mesh_file(tmp_path):
+    mesh = tmp_path / "nope" / "MESH"
+    message = _load_error(VALID, "--mesh", str(mesh))
+    assert message.startswith(f"error: could not load MESH file '{mesh}': ")
+    assert "No such file or directory" in message
+
+
+def test_unparseable_mesh_names_the_mesh_file_and_the_reason(tmp_path):
+    mesh = tmp_path / "MESH"
+    mesh.write_text("ELEME\nA11 1          SOIL1       not-a-volume\n\n")
+    assert _load_error(VALID, "--mesh", str(mesh)) == (
+        f"error: could not load MESH file '{mesh}': failed to parse line 2.")
+
+
+def test_mesh_without_block_keywords_names_the_mesh_file(tmp_path):
+    mesh = tmp_path / "MESH"
+    mesh.write_text("This is not a MESH file.\n")
+    assert _load_error(VALID, "--mesh", str(mesh)) == (
+        f"error: could not load MESH file '{mesh}': no line starts with a block keyword "
+        "such as ROCKS, ELEME or ENDCY")
+
+
+def test_empty_deck_gives_a_reason(tmp_path):
+    deck = tmp_path / "INFILE"
+    deck.write_text("")
+    assert _load_error(str(deck)) == f"error: could not load deck '{deck}': the file is empty"
+    deck.write_text("\n  \n")
+    assert _load_error(str(deck)).endswith("': the file has only blank lines")
+
+
+def test_file_that_is_not_a_deck_gives_a_reason(tmp_path):
+    notes = tmp_path / "notes.txt"
+    notes.write_text("Some notes about a run.\n")
+    assert _load_error(str(notes)).endswith(
+        "': no line starts with a block keyword such as ROCKS, ELEME or ENDCY")
+
+
+def test_error_without_a_message_is_reported_by_type(monkeypatch):
+    def read_input(*args, **kwargs):
+        raise ValueError()
+
+    monkeypatch.setattr(toughio, "read_input", read_input)
+    assert _load_error(VALID) == f"error: could not load deck '{VALID}': ValueError, with no message"
+
+
+def test_version():
+    result = CliRunner().invoke(app, ["--version"])
+    assert result.exit_code == 0
+    assert result.output == f"tough-preflight {__version__}\n"
+
+
+def test_help_names_the_argument_as_the_readme_does():
+    result = CliRunner().invoke(app, ["validate", "--help"])
+    assert result.exit_code == 0
+    # typer 0.29 writes a required argument in braces on the usage line: {DECK}
+    assert re.search(r"Usage: \S+ validate \[OPTIONS\] \{?DECK\}?\s", result.output)
+    assert "path" not in result.output

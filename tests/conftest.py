@@ -7,7 +7,7 @@ from tough_preflight.model import Deck, Element, Connection, Generator, InitialC
 def make_deck():
     def _make(**ov):
         base = dict(
-            title="t", block_order=["ROCKS","ELEME","CONNE","GENER","INCON"],
+            title_record="t", block_order=["ROCKS","ELEME","CONNE","GENER","INCON"],
             has_terminator=True, eos="EOS1", rocks=["POMED"],
             elements=[Element("AAA01","POMED"), Element("AAA02","POMED")],
             connections=[Connection("AAA01","AAA02")],

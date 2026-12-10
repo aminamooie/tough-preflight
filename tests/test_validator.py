@@ -9,7 +9,7 @@ def test_clean(make_deck):
 
 
 def test_aggregates(make_deck):
-    d = make_deck(title=None, eos="EOSZ", has_terminator=False)
+    d = make_deck(title_record="ROCKS----1----*", eos="EOSZ", has_terminator=False)
     r = validate(d)
     assert not r.ok
     assert {"T010", "T012", "T041"} <= {f.code for f in r.findings}

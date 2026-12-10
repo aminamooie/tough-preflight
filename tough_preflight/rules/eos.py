@@ -6,7 +6,8 @@ from ..schema import SCHEMA
 
 def check_eos(deck: Deck) -> list[Finding]:
     if deck.eos is None:
-        return [Finding("T040", Severity.WARNING, "no EOS specified",
+        return [Finding("T040", Severity.WARNING,
+                        "no EOS given, so T041, T043 and T044 did not run",
                         suggestion="pass --eos (e.g. EOS1)")]
     if not SCHEMA.is_known_eos(deck.eos):
         return [Finding("T041", Severity.ERROR, f"unknown EOS module '{deck.eos}'")]

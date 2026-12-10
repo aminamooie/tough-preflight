@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import toughio
 from toughio._exceptions import ReadError
-from tough_preflight.adapter import load_deck
+from tough_preflight.adapter import LoadError, load_deck
 from tough_preflight.validator import validate
 
 
@@ -90,8 +90,40 @@ def test_known_limit_nkin_deck_that_toughio_cannot_read(tmp_path: Path):
                     n_component_incon=3,
                     initial_conditions={"AAA 1": values, "AAA 2": values})
     assert "    5    5    2    6    3" in p.read_text()
-    with pytest.raises(ReadError):
+    with pytest.raises(LoadError, match="could not load deck .*: failed to parse line") as info:
         load_deck(p, eos="EOS7R")
+    assert isinstance(info.value.__cause__, ReadError)
+
+
+def test_deck_written_without_a_title_draws_no_t010(tmp_path: Path):
+    """toughio writes a blank first record when there is no title; TOUGH2 guide p. 160:
+    "If no title is desired, leave this record blank." """
+    p = _write_deck(tmp_path / "untitled", title="")
+    assert p.read_text().splitlines()[0].strip() == ""
+    assert _codes(p, "EOS1") == []
+
+
+def test_title_in_mixed_case_that_starts_like_a_keyword(tmp_path: Path):
+    p = _write_deck(tmp_path / "multiphase", title="Multiphase flow in a soil column")
+    assert _codes(p, "EOS1") == []
+
+
+def test_deck_whose_first_record_is_a_block(tmp_path: Path):
+    lines = _write_deck(tmp_path / "titled").read_text().splitlines()
+    q = tmp_path / "headless"
+    q.write_text("\n".join(lines[1:]) + "\n")           # the title line removed
+    assert q.read_text().startswith("ROCKS")
+    assert _codes(q, "EOS1") == ["T010"]
+
+
+def test_known_limit_title_that_starts_with_a_keyword_in_capitals(tmp_path: Path):
+    """README, known limit 2: toughio reads such a title as the block it starts with."""
+    p = _write_deck(tmp_path / "start", title="START OF A TEST")
+    assert toughio.read_input(str(p))["start"] is True
+    assert _codes(p, "EOS1") == ["T010"]
+    q = _write_deck(tmp_path / "rocks", title="ROCKS AND SOIL")
+    with pytest.raises(LoadError, match="failed to parse line 2"):
+        load_deck(q, eos="EOS1")
 
 
 def test_numbered_rock_types(tmp_path: Path):

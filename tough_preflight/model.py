@@ -28,7 +28,9 @@ class InitialCondition:
 
 @dataclass
 class Deck:
-    title: str | None = None
+    # The deck's first line. The first record of a deck is its title, and a blank title is
+    # allowed (TOUGH2 guide, pp. 19 and 160). None when the deck was not read from a file.
+    title_record: str | None = None
     block_order: list[str] = field(default_factory=list)
     has_terminator: bool = False
     eos: str | None = None

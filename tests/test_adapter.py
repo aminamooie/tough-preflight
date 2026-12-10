@@ -12,7 +12,8 @@ def test_maps_verified_shapes():
         "initial_conditions": {"AAA01": {"values": [1e5, 10.0]}},
     }
     deck = deck_from_toughio(parsed, block_order=["ROCKS","ELEME","CONNE","GENER","INCON"],
-                             has_terminator=True, eos="eos1")
+                             has_terminator=True, eos="eos1", title_record="demo")
+    assert deck.title_record == "demo"
     assert deck.eos == "EOS1"
     assert deck.rocks == ["POMED"]
     assert [e.name for e in deck.elements] == ["AAA01", "AAA02"]

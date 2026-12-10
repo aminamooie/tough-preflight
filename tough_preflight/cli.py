@@ -3,14 +3,10 @@ import json
 import sys
 from enum import Enum
 import typer
+from . import __version__
 from .findings import ValidationReport, Severity
 from .validator import validate
-from .adapter import load_deck
-
-try:
-    from toughio._exceptions import ReadError as _ToughioReadError
-except ImportError:  # pragma: no cover — guards against toughio moving this private module
-    _ToughioReadError = None  # type: ignore[assignment,misc]
+from .adapter import LoadError, load_deck
 
 
 class Profile(str, Enum):
@@ -21,8 +17,16 @@ class Profile(str, Enum):
 app = typer.Typer(help="Static checks for TOUGH3 input decks.")
 
 
+def _print_version(value: bool) -> None:
+    if value:
+        typer.echo(f"tough-preflight {__version__}")
+        raise typer.Exit()
+
+
 @app.callback()
-def main() -> None:
+def main(version: bool = typer.Option(False, "--version", callback=_print_version,
+                                      is_eager=True, help="Print the version and exit.")
+         ) -> None:
     """Static checks for TOUGH3 input decks."""
 
 
@@ -42,7 +46,8 @@ def render_report(report: ValidationReport, as_json: bool) -> tuple[str, int]:
 
 
 @app.command("validate")
-def validate_deck(path: str,
+def validate_deck(path: str = typer.Argument(..., metavar="DECK",
+                                             help="The TOUGH3 input deck to check."),
                   eos: str = typer.Option(
                       None, "--eos", help="EOS module the deck is written for, e.g. EOS1."),
                   mesh: str = typer.Option(
@@ -54,11 +59,10 @@ def validate_deck(path: str,
                       help="Also run an opt-in rule set. 'geothermal' adds T042, a judgment "
                            "call that warns when --eos is not EOS1, EOS2 or EWASG.")):
     """Validate a TOUGH deck."""
-    _load_errors = (OSError, ValueError) + ((_ToughioReadError,) if _ToughioReadError else ())
     try:
         deck = load_deck(path, eos=eos, mesh_path=mesh)
-    except _load_errors as e:
-        print(f"error: could not load deck '{path}': {e}", file=sys.stderr)
+    except LoadError as e:      # the message names the deck or the MESH file, and the reason
+        print(f"error: {e}", file=sys.stderr)
         raise typer.Exit(2)
     profiles = [profile.value] if profile is not None else []
     out, code = render_report(validate(deck, profiles=profiles), json_out)

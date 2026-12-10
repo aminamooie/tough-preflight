@@ -3,9 +3,20 @@ from pathlib import Path
 from .model import Deck, Element, Connection, Generator, InitialCondition
 from .blockscan import scan_blocks
 
+try:
+    from toughio._exceptions import ReadError as _ToughioReadError
+except ImportError:  # pragma: no cover — guards against toughio moving this private module
+    _ToughioReadError = None  # type: ignore[assignment,misc]
+
+_READ_ERRORS = (OSError, ValueError) + ((_ToughioReadError,) if _ToughioReadError else ())
+
+
+class LoadError(Exception):
+    """A deck or MESH file could not be read. The message names the file and the reason."""
+
 
 def deck_from_toughio(parsed: dict, block_order: list[str], has_terminator: bool,
-                      eos: str | None = None) -> Deck:
+                      eos: str | None = None, title_record: str | None = None) -> Deck:
     elements_d: dict = parsed.get("elements", {}) or {}
     conns_d: dict = parsed.get("connections", {}) or {}
     # label_len is derived from the first element and assumes uniform width within a deck
@@ -20,7 +31,7 @@ def deck_from_toughio(parsed: dict, block_order: list[str], has_terminator: bool
     incon = [InitialCondition(element=lbl, n_values=len((props or {}).get("values", [])))
              for lbl, props in (parsed.get("initial_conditions", {}) or {}).items()]
     return Deck(
-        title=parsed.get("title"),
+        title_record=title_record,
         block_order=list(block_order), has_terminator=has_terminator,
         eos=eos.upper() if isinstance(eos, str) else None,
         # toughio reads MULTI's NK and NKIN into these keys; they are absent without MULTI.
@@ -33,14 +44,36 @@ def deck_from_toughio(parsed: dict, block_order: list[str], has_terminator: bool
     )
 
 
+def _read(path: str | Path, what: str) -> tuple[str, dict]:
+    """Return the text of one file and toughio's reading of it, or raise LoadError.
+
+    `what` is "deck" or "MESH file"; the message names the file as the caller gave it.
+    """
+    import toughio
+
+    def fail(reason: str) -> LoadError:
+        return LoadError(f"could not load {what} '{path}': {reason}")
+
+    try:
+        text = Path(path).read_text()
+        if not text.strip():
+            raise fail("the file has only blank lines" if text else "the file is empty")
+        if scan_blocks(text) == ([], False):
+            raise fail("no line starts with a block keyword such as ROCKS, ELEME or ENDCY")
+        return text, dict(toughio.read_input(str(path)))
+    except _READ_ERRORS as e:
+        # Some of toughio's errors carry no message; the error's type is then the reason.
+        raise fail(str(e).strip() or f"{type(e).__name__}, with no message") from e
+
+
 def load_deck(path: str | Path, eos: str | None = None,
               mesh_path: str | Path | None = None) -> Deck:
-    import toughio
-    path = Path(path)
-    parsed = dict(toughio.read_input(str(path)))
-    block_order, has_terminator = scan_blocks(path.read_text())
+    """Read a deck, and a MESH file if one is given. Raises LoadError naming the file."""
+    text, parsed = _read(path, "deck")
+    block_order, has_terminator = scan_blocks(text)
     if mesh_path:                       # merge external MESH grid for cross-ref
-        mesh = toughio.read_input(str(mesh_path))
+        _, mesh = _read(mesh_path, "MESH file")
         parsed.setdefault("elements", {}).update(mesh.get("elements", {}) or {})
         parsed.setdefault("connections", {}).update(mesh.get("connections", {}) or {})
-    return deck_from_toughio(parsed, block_order, has_terminator, eos=eos)
+    return deck_from_toughio(parsed, block_order, has_terminator, eos=eos,
+                             title_record=text.splitlines()[0])

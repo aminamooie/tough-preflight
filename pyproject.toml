@@ -18,9 +18,11 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering",
 ]
+# toughio is pinned to 1.15.x: the checks rely on how toughio 1.15 reads a deck, and some
+# tests import its internals. Newer toughio releases have not been tested.
 # h5py is listed because toughio 1.15.1 imports it when toughio itself is imported,
 # without declaring it as a dependency. Nothing in this package imports h5py directly.
-dependencies = ["toughio>=1.15", "h5py", "typer>=0.12"]
+dependencies = ["toughio>=1.15,<1.16", "h5py", "typer>=0.12"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
