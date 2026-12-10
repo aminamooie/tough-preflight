@@ -6,10 +6,18 @@ build-backend = "hatchling.build"
 name = "tough-preflight"
 version = "0.1.0"
 description = "Static checks for TOUGH3 input decks, built on toughio"
+readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [{ name = "Amin Amooie" }]
 requires-python = ">=3.11"
+keywords = ["TOUGH3", "toughio", "input deck", "validation"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
 # h5py is listed because toughio 1.15.1 imports it when toughio itself is imported,
 # without declaring it as a dependency. Nothing in this package imports h5py directly.
 dependencies = ["toughio>=1.15", "h5py", "typer>=0.12"]

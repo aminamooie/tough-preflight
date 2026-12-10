@@ -1,0 +1,3 @@
+# A blank record ends the ELEME, CONNE and INCON blocks of a TOUGH deck, so an example
+# deck or MESH file can legitimately end with a blank line.
+examples/** whitespace=-blank-at-eof
