@@ -10,6 +10,22 @@ from tough_preflight.findings import Finding, Severity, ValidationReport
 
 VALID = str(Path(__file__).resolve().parents[1] / "examples" / "valid" / "INFILE")
 
+# typer forces a terminal when GITHUB_ACTIONS, FORCE_COLOR or PY_COLORS is set, as on
+# GitHub's runners: its help and usage errors then carry ANSI escape sequences. The
+# terminal's width decides where their lines wrap. Tests that read them use _plain.
+ANSI_ESCAPE = re.compile(
+    r"\x1b\[[0-?]*[ -/]*[@-~]"  # CSI, such as a style
+    r"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"  # OSC, such as a link
+)
+
+
+def _plain(output: str) -> str:
+    """The output as words: no ANSI escape sequences, and each run of whitespace, line
+    breaks included, as one space, so that neither styles nor wrapping matter."""
+    text = " ".join(ANSI_ESCAPE.sub("", output).split())
+    assert "\x1b" not in text, text  # an escape sequence that ANSI_ESCAPE misses
+    return text
+
 
 def test_human():
     out, code = render_report(
@@ -51,11 +67,10 @@ def test_validate_rejects_unknown_profile():
         app, ["validate", "/no/such/deck.dat", "--profile", "nope"]
     )
     assert result.exit_code == 2
-    assert "--profile" in result.output and "nope" in result.output
-    assert (
-        "could not load deck" not in result.output
-    )  # rejected before the deck is read
-    assert "Traceback" not in result.output
+    text = _plain(result.output)
+    assert "--profile" in text and "nope" in text
+    assert "could not load deck" not in text  # rejected before the deck is read
+    assert "Traceback" not in text
 
 
 def _load_error(*args: str) -> str:
@@ -165,6 +180,7 @@ def test_version():
 def test_help_names_the_argument_as_the_readme_does():
     result = CliRunner().invoke(app, ["validate", "--help"])
     assert result.exit_code == 0
+    text = _plain(result.output)
     # typer 0.29 writes a required argument in braces on the usage line: {DECK}
-    assert re.search(r"Usage: \S+ validate \[OPTIONS\] \{?DECK\}?\s", result.output)
-    assert "path" not in result.output
+    assert re.search(r"Usage: \S+ validate \[OPTIONS\] \{?DECK\}?\s", text)
+    assert "path" not in text
