@@ -58,6 +58,20 @@ def check_crossref(deck: Deck) -> list[Finding]:
                     location=name,
                 )
             )
+    if deck.initial_conditions and not deck.incon_variables_known:
+        # A judgment call: an INCON.1 record is followed by as many records as the element's
+        # primary variables take, four to a record (TOUGH2 guide, pp. 168-169). Without that
+        # number, the records were told apart by whether their first field reads as a number
+        # (adapter._read_incon), and the guide gives no other way to tell them apart.
+        out.append(
+            Finding(
+                "T036",
+                Severity.INFO,
+                "T030 and T033 may have missed INCON names that read as numbers, such as "
+                "12345: without the number of primary variables, from --eos or MULTI, "
+                "such a name cannot be told from a record of primary variables",
+            )
+        )
     rockset = set(deck.rocks)
     for e in deck.elements:
         if e.rock is None:

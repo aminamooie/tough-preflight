@@ -463,7 +463,8 @@ def _read_incon(
     does a record starting with +++ (pp. 169 and 176). The first record after INCON.1 is taken
     as INCON.2 even when it is blank, as a blank record reads as zeros. When the number of
     primary variables is known, as many records are taken as they need; when it is not, the
-    records whose first field is a number, up to the next INCON.1 or blank record.
+    records whose first field is a number, up to the next INCON.1 or blank record, so that an
+    INCON.1 record whose name reads as a number, such as 12345, is taken for one of them (T036).
 
     Fortran reads as many fields as there are values, and no more, so only those fields must
     read as numbers, and the rest of each record is not looked at. When the EOS module gives the
@@ -645,10 +646,10 @@ def load_deck(
     starts, terminator = deck.structure.starts, deck.structure.terminator
     nk, nkin = deck.structure.multi or (None, None)
     nk, nkin = nk or None, nkin or None
+    count, from_module = _incon_variables(eos, nk, nkin)
     initial_conditions: list[InitialCondition] = []
     if "INCON" in starts:
         end = terminator - 1 if terminator else len(deck.records)
-        count, from_module = _incon_variables(eos, nk, nkin)
         initial_conditions, incon_issues = _read_incon(
             deck.records, starts["INCON"], end, name_length, count, from_module
         )
@@ -668,4 +669,5 @@ def load_deck(
         initial_conditions=initial_conditions,
         sequence_issues=issues,
         uses_external_mesh="ELEME" not in starts,
+        incon_variables_known=count is not None,
     )

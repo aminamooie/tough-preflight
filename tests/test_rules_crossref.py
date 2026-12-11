@@ -126,6 +126,18 @@ def test_a_conne_name_that_could_not_be_worked_out_is_not_a_reference(make_deck)
     assert [(f.code, f.location) for f in check_crossref(d)] == [("T030", "AAA03")]
 
 
+def test_incon_read_without_the_number_of_primary_variables(make_deck):
+    """INCON's records were told apart by whether their first field reads as a number
+    (adapter._read_incon): T036 says that T030 and T033 may have missed a name."""
+    fs = check_crossref(make_deck(incon_variables_known=False))
+    assert [(f.code, f.severity, f.location) for f in fs] == [
+        ("T036", Severity.INFO, None)
+    ]
+    assert "may have missed INCON names that read as numbers" in fs[0].message
+    no_incon = make_deck(incon_variables_known=False, initial_conditions=[])
+    assert check_crossref(no_incon) == check_crossref(make_deck()) == []
+
+
 def test_eleme_sequence_past_99_is_an_error(make_deck):
     """TOUGH2 guide, p. 172: "the maximum permissible code number NE + NSEQ*NADD is <= 99"."""
     d = make_deck(sequence_issues=[SequenceIssue("ELEME", "A1198", 3, "past 99")])

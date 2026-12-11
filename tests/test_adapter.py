@@ -342,6 +342,24 @@ def test_incon_records_are_not_counted_without_a_known_number_of_variables(tmp_p
     ]
 
 
+def test_whether_incon_was_read_with_the_number_of_primary_variables(tmp_path):
+    """Without it, from --eos or MULTI, INCON's records were told apart by whether their first
+    field reads as a number (T036). EOS7C's number is not in the sources used (T044)."""
+    no_multi = edited(
+        ("    2    3    2    6\n", ""),
+        (
+            "MULTI----1----*----2----*----3----*----4----*"
+            "----5----*----6----*----7----*----8\n",
+            "",
+        ),
+    )
+    assert load(tmp_path, no_multi).incon_variables_known is False
+    assert load(tmp_path, no_multi, eos="EOS7C").incon_variables_known is False
+    assert load(tmp_path, no_multi, eos="EOS3").incon_variables_known is True
+    assert load(tmp_path, VALID).incon_variables_known is True
+    assert load(tmp_path, VALID, eos="EOS7C").incon_variables_known is True
+
+
 # NSEQ (pp. 169, 172-174)
 
 

@@ -61,3 +61,6 @@ class Deck:
     initial_conditions: list[InitialCondition] = field(default_factory=list)
     sequence_issues: list[SequenceIssue] = field(default_factory=list)
     uses_external_mesh: bool = False
+    # False when INCON was read without the number of primary variables, from --eos or MULTI,
+    # so that its records were told apart by whether their first field reads as a number (T036).
+    incon_variables_known: bool = True

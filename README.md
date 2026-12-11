@@ -15,7 +15,7 @@ Record formats are checked as the *TOUGH2 User's Guide, Version 2.0* (LBNL, 1999
 in decks that toughio 1.15 can parse (see [How it reads a deck](#how-it-reads-a-deck)), except
 where LBNL's TOUGH3 documentation says otherwise: a blank rock type (see T032). The TOUGH3
 User's Guide could not be downloaded when this release was prepared, so no check was compared
-with it. There are 15 checks; one of them runs only when asked for. The [Checks](#checks)
+with it. There are 16 checks; one of them runs only when asked for. The [Checks](#checks)
 table gives the basis of each: the LBNL document it follows, with pages, or a judgment call
 made by this tool. A check reports an error only where the guides say the deck is wrong; a
 judgment call is a warning or a note. The tool does not check values against physical ranges,
@@ -60,7 +60,8 @@ tough-preflight --version
 
 - `--eos NAME`: the EOS module the deck is written for, such as EOS1, EOS3 or ECO2N; letter case
   does not matter. The tool does not work out the EOS from the deck. Without `--eos`, T041,
-  T043 and T044 do not run, and T040 says so.
+  T043 and T044 do not run, and T040 says so. In a deck without MULTI, T030 and T033 may then
+  also miss INCON names that read as numbers, and T036 says so.
 - `--mesh FILE`: a MESH file with ELEME and CONNE blocks, for decks that keep the grid in a
   separate file. Its elements and connections are added to the deck's before the
   cross-reference checks run. An empty file name is refused.
@@ -122,7 +123,8 @@ of the TOUGH2 guide):
   NK + 1, or NKIN + 1, gives the number of records in INCON, and only the first field of each
   record must be a number, because a module can have another number of primary variables (EOS9
   has one). Without MULTI either, an element's records run until one whose first field is not
-  a number.
+  a number, so an INCON name that reads as a number, such as `12345`, is taken for primary
+  variables; T036 says so (known limit 6).
 - When MULTI sets NKIN, the "number of mass components in INCON data (default is NKIN = NK)"
   (p. 162), the initial conditions in PARAM, INDOM and INCON hold NKIN + 1 primary variables
   (pp. 162 and 168). toughio 1.15.1 reads NK + 1 there, so the tool reads INCON itself and has
@@ -158,9 +160,10 @@ what it checks (printed page numbers; the guides are listed under [Sources](#sou
 | T030 | WARNING | A CONNE or GENER record, or an INCON record in a deck with START, names an element that is in neither ELEME nor the `--mesh` file. Reported once per name and block. | Judgment call: the TOUGH2 guide (pp. 168, 173-174) does not say what TOUGH does with such a record |
 | T031 | WARNING | The deck has no ELEME block and no `--mesh` was given, so T030, T032 and T033 did not run. | Judgment call |
 | T032 | ERROR | An ELEME record names a rock type that is not in ROCKS, gives a rock type number that is not a position in ROCKS (numbers count from 1, the first entry in ROCKS), or leaves the rock type blank, which stops TOUGH3. See known limit 3. | Format: TOUGH2 guide, p. 172; for a blank rock type, EOS addenda, p. 89 |
-| T033 | ERROR | An INCON record in a deck without START names an element that is in neither ELEME nor the `--mesh` file. Reported once per name. | Format: TOUGH2 guide, pp. 21 and 162 |
+| T033 | ERROR | An INCON record in a deck without START names an element that is in neither ELEME nor the `--mesh` file. Reported once per name. When neither `--eos` nor MULTI gives the number of primary variables, an INCON name that reads as a number can go unchecked, and T036 says so (known limit 6). | Format: TOUGH2 guide, pp. 21 and 162 |
 | T034 | ERROR | An ELEME record's NSEQ and NADD take its code numbers past 99. | Format: TOUGH2 guide, p. 172 |
 | T035 | WARNING | A record with NSEQ above zero has a name that is not three characters and a two-digit code number, or its code numbers go below 0, or, outside ELEME, past 99. The tool checks the record's own name and, if the name has a code number, the names it stands for up to code number 99, or down to 0; it does not check the others. A CONNE record's two names are stepped each by itself, so where one stops, the other's names are still checked. | Judgment call |
+| T036 | INFO | The deck has INCON records, and neither `--eos` (see T043 and T044) nor a MULTI block gives the number of primary variables, so INCON's records were told apart by whether their first field reads as a number. An INCON name that reads as a number, such as `12345`, is then taken for primary variables, and T030 and T033 do not check it. Reported once. See known limit 6. | Judgment call |
 | T040 | WARNING | No `--eos` was given, so T041, T043 and T044 did not run. | Judgment call |
 | T041 | ERROR | The `--eos` name is not one of the modules on LBNL's TOUGH3 page: EOS1, EOS2, EOS3, EOS4, EOS5, EOS7, EOS7R, EOS7C, EOS7CA, EOS8, EOS9, EWASG, ECO2N, ECO2M and TMVOC, or EOS7C-ECBM, T2Well-ECO2N and EOS9nT, which the page names as licensed separately. ECO2N_V2, a module name in toughio 1.15.1's table, is accepted too. | Format: TOUGH3 page; toughio's table |
 | T042 | WARNING | Opt-in, only with `--profile geothermal`: the `--eos` name is not EOS1, EOS2 or EWASG. | Judgment call |
@@ -225,7 +228,13 @@ The judgment calls:
   so each of the two names is stepped by itself: when the first runs past 99, the second's
   names are still checked, all of them if they stay within 0 to 99. A blank NADD is read as
   zero, as Fortran reads a blank field, so the record's names repeat.
-- **T031, T040 and T044** report a check that did not run, not a fault in the deck.
+- **T036.** How many records of primary variables follow an INCON.1 record depends on the
+  number of primary variables (pp. 168-169), which the tool takes from `--eos` or MULTI. Without
+  it, the guide gives no other way to tell where one element's records end, so the tool takes
+  them to run until a record whose first field is not a number, and says that a name may have
+  been missed.
+- **T031, T036, T040 and T044** report a check that did not run, or did not run in full, not a
+  fault in the deck.
 - **T042** carries a geothermal assumption: it treats EOS1, EOS2 and EWASG as the expected
   modules. TOUGH3 is also used for CO2 storage, vadose-zone and waste studies, where other
   modules are the right choice, so T042 is off unless you pass `--profile geothermal`.
@@ -309,6 +318,14 @@ release.
    can fail on such text; with `--eos`, the tool has it read only the fields that hold values
    (see How it reads a deck). Two other cases that toughio cannot read, a negative NAD and
    INDOM before ROCKS, are read (see How it reads a deck).
+6. **INCON names that read as numbers.** An INCON.1 record names an element, and the records
+   after it give its primary variables, four to a record (pp. 168-169), so how many records
+   follow depends on the number of primary variables. When neither `--eos` (see T043 and T044)
+   nor MULTI gives that number, the tool takes an element's records to run until one whose
+   first field is not a number. A record for an element whose name reads as a number, such as
+   `12345`, which is EL `123` and NE 45, is then taken for primary variables, and T030 and T033
+   do not check its name. T036 says so for each deck read this way that has INCON records; the
+   guide gives no other way to tell such records apart.
 
 ## Sources
 

@@ -222,10 +222,14 @@ def test_text_in_unused_incon_columns(tmp_path):
     assert text.count("unused columns") == 2
     assert findings(tmp_path, text) == ([], True)
     # Without --eos, MULTI's NK + 1 = 3 counts the records, and each record's first field is
-    # checked; without MULTI too, records are taken while their first field is a number.
+    # checked; without MULTI too, records are taken while their first field is a number, and
+    # T036 says so.
     assert findings(tmp_path, text, None) == ([("T040", "warning", None)], True)
     no_multi = edited((MULTI, ""), text=text)
-    assert findings(tmp_path, no_multi, None) == ([("T040", "warning", None)], True)
+    assert findings(tmp_path, no_multi, None) == (
+        [("T036", "info", None), ("T040", "warning", None)],
+        True,
+    )
 
 
 def test_text_in_the_unused_part_of_a_last_record(tmp_path):
@@ -425,6 +429,27 @@ def test_a_mesh_file_whose_conne_ends_on_a_plus_record(tmp_path):
     mesh.write_text(f"{text[:-1]}+++\n    1    2\n")
     deck = (ROOT / "examples" / "external-mesh" / "INFILE").read_text()
     assert findings(tmp_path, deck, mesh=mesh) == ([("T033", "error", "A11 3")], False)
+
+
+# INCON.1 is followed by as many records as the element's primary variables take, four to a
+# record (pp. 168-169). Without that number, from --eos or MULTI, the records are told apart by
+# whether their first field reads as a number, and T036 says that names may have been missed.
+
+
+def test_an_incon_name_that_reads_as_a_number(tmp_path):
+    """MULTI removed, and INCON's A11 2 renamed 12345, which is EL 123 and NE 45."""
+    text = edited((MULTI, ""), ("\nA11 2\n", "\n12345\n"))
+    assert findings(tmp_path, text, None) == (
+        [("T036", "info", None), ("T040", "warning", None)],
+        True,
+    )
+    found, ok = findings(tmp_path, text)
+    assert found == [("T033", "error", "12345")] and not ok
+    found, ok = findings(tmp_path, text, "EOS7C")
+    assert found == [("T036", "info", None), ("T044", "info", None)] and ok
+    # With MULTI, its NK + 1 counts the records.
+    found, ok = findings(tmp_path, edited(("\nA11 2\n", "\n12345\n")), None)
+    assert found == [("T033", "error", "12345"), ("T040", "warning", None)]
 
 
 # PARAM.4 is format 4E20.14 and INDOM.2 4E20.13 (p. 168), each with as many values as there are
