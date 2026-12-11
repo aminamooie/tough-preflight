@@ -10,8 +10,11 @@ class Element:
 
 @dataclass
 class Connection:
-    element_1: str
-    element_2: str
+    # None for a name that a record with NSEQ > 0 stands for but that could not be worked out,
+    # past code number 99, below 0, or from a name without a code number, while the record's
+    # other name could (adapter._connections).
+    element_1: str | None
+    element_2: str | None
 
 
 @dataclass

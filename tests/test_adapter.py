@@ -57,13 +57,49 @@ def test_maps_the_valid_example():
 
 
 def test_toughios_file_iterator_is_put_back(tmp_path):
-    load(tmp_path, VALID)
-    assert toughio_read.FileIterator is FileIterator
-    assert toughio_read._read_indom is READ_INDOM
+    replaced = {
+        name: getattr(toughio_read, name)
+        for name in (
+            "FileIterator",
+            "_read_indom",
+            "read_record",
+            "read_primary_variables",
+        )
+    }
+    assert replaced["FileIterator"] is FileIterator
+    assert replaced["_read_indom"] is READ_INDOM
+    load(tmp_path, VALID, eos="EOS3")
+    assert all(getattr(toughio_read, k) is v for k, v in replaced.items())
     with pytest.raises(LoadError):
         load(tmp_path, edited(("SOIL1       0.1\nA11 2", "SOIL1       x.1\nA11 2")))
-    assert toughio_read.FileIterator is FileIterator
-    assert toughio_read._read_indom is READ_INDOM
+    assert all(getattr(toughio_read, k) is v for k, v in replaced.items())
+
+
+def test_the_name_formats_belong_to_no_other_block():
+    """The formats toughio 1.15.1 parses ELEME, CONNE and GENER.1 records with, one for each
+    name length, are used for no other record (adapter._NAME_FORMATS)."""
+    from toughio._common import block_to_format
+    from tough_preflight.adapter import _NAME_FORMATS
+
+    def formats(value):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, dict):
+            for item in value.values():
+                yield from formats(item)
+
+    assert sorted(_NAME_FORMATS.values()) == [
+        (block, length)
+        for block in ("CONNE", "ELEME", "GENER")
+        for length in range(5, 10)
+    ]
+    others = [
+        fmt
+        for block, value in block_to_format.items()
+        if block not in ("ELEME", "CONNE", "GENER")
+        for fmt in formats(value)
+    ]
+    assert others and not set(_NAME_FORMATS) & set(others)
 
 
 # The title (TOUGH2 guide, p. 19)
@@ -187,6 +223,64 @@ def test_incon_may_end_on_a_plus_record(tmp_path):
     assert deck.has_terminator is True
 
 
+def test_gener_may_end_on_a_plus_record(tmp_path):
+    deck = load(tmp_path, edited(("63000.0\n\nELEME", "63000.0\n+++\n    1\nELEME")))
+    assert [(g.element, g.name) for g in deck.generators] == [("A11 1", "INF 1")]
+    assert deck.block_order[3:] == ["GENER", "ELEME", "CONNE", "INCON"]
+    assert [e.name for e in deck.elements] == ["A11 1", "A11 2"]
+    assert deck.has_terminator is True
+
+
+def test_a_plus_record_where_a_gener_table_belongs_does_not_end_gener(tmp_path):
+    """With LTAB = 2, GENER.1.1, format 4E14.7, holds the generation times (p. 176): toughio
+    fails on a +++ record there, and the error names that record's line."""
+    gener = "A11 1INF 1                         COM1     1.0e-6   63000.0"
+    text = edited((gener, f"{gener[:25]}    2{gener[30:]}\n+++"))
+    line = text.splitlines().index("+++") + 1
+    with pytest.raises(LoadError, match=rf"toughio failed to parse line {line}\."):
+        load(tmp_path, text)
+
+
+def test_a_plus_record_in_rocks_or_eleme_is_data(tmp_path):
+    """ "A blank record closes the ROCKS data block" (p. 162), and the ELEME block (p. 173)."""
+    rocks = "SOIL1         2600.0      0.35   1.0e-12   1.0e-12   1.0e-12       1.8     900.0\n"
+    # Two more rock types after SOIL1, each with a negative NAD, so no more records.
+    text = edited(
+        (rocks, f"{rocks}+++02   -1{rocks[10:]}SOIL3   -1{rocks[10:]}"),
+        ("A11 2          SOIL1", "+++03          +++02"),
+    )
+    deck = load(tmp_path, text)
+    assert deck.rocks == ["SOIL1", "+++02", "SOIL3"]
+    assert [(e.name, e.rock) for e in deck.elements] == [
+        ("A11 1", "SOIL1"),
+        ("+++03", "+++02"),
+    ]
+
+
+# Element names, (A3, I2) (pp. 168, 172-174)
+
+
+def test_names_are_read_as_their_records_write_them(tmp_path):
+    """toughio strips a name and aligns it right, so that A111 and a blank would be a blank and
+    A111; the tool keeps each record's own columns."""
+    deck = load(tmp_path, VALID.replace("A11 1", "A111 "), eos="EOS3")
+    assert [e.name for e in deck.elements] == ["A111 ", "A11 2"]
+    assert [(c.element_1, c.element_2) for c in deck.connections] == [
+        ("A111 ", "A11 2")
+    ]
+    assert [g.element for g in deck.generators] == ["A111 "]
+    assert [i.element for i in deck.initial_conditions] == ["A111 ", "A11 2"]
+
+
+def test_names_that_toughio_would_make_one_are_two_elements(tmp_path):
+    """A111 and a blank is EL A11 and NE 1; a blank and A111 is EL ' A1' and NE 11."""
+    text = edited(
+        ("A11 2          SOIL1", "A111           SOIL1\n A111          SOIL1")
+    )
+    deck = load(tmp_path, text)
+    assert [e.name for e in deck.elements] == ["A11 1", "A111 ", " A111"]
+
+
 # INCON (pp. 168-169)
 
 
@@ -276,6 +370,21 @@ def test_conne_nseq_steps_both_names(tmp_path):
         ("A11 2", "A11 3"),
         ("A11 3", "A11 4"),
     ]
+
+
+def test_conne_nseq_steps_each_name_by_itself(tmp_path):
+    """NAD1 steps the first name and NAD2 the second (p. 173): where the first stops past 99,
+    the second's names go on, and the first's are None."""
+    deck = load(
+        tmp_path,
+        edited(("A11 1A11 2                   3", "A1199A11 1    2    1    1    3")),
+    )
+    assert [(c.element_1, c.element_2) for c in deck.connections] == [
+        ("A1199", "A11 1"),
+        (None, "A11 2"),
+        (None, "A11 3"),
+    ]
+    assert deck.sequence_issues == [SequenceIssue("CONNE", "A1199A11 1", 2, "past 99")]
 
 
 def test_gener_nseq_steps_the_element_and_the_source(tmp_path):
@@ -535,6 +644,22 @@ def test_nkin_sets_the_primary_variables_in_param_4(tmp_path):
         "CONNE",
         "INCON",
     ]
+
+
+def test_param_4_fields_that_hold_values_are_still_parsed(tmp_path):
+    """With --eos EOS3, PARAM.4 holds three values (p. 168; EOS addenda, p. 34): text in the
+    third field is not a number, and the deck is not read; in the fourth, it is not looked at."""
+    values = "            101300.0                10.3"
+    for field, read in (
+        ("                text", False),
+        ("                15.0text", True),
+    ):
+        text = edited(("9.81\n\n\n\nGENER", f"9.81\n\n{values}{field}\n\nGENER"))
+        if read:
+            assert load(tmp_path, text, eos="EOS3").has_terminator is True
+        else:
+            with pytest.raises(LoadError, match=r"toughio failed to parse line 11\."):
+                load(tmp_path, text, eos="EOS3")
 
 
 def test_a_deck_that_cannot_be_read_with_nkin_says_so(tmp_path):

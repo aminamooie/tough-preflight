@@ -16,11 +16,14 @@ def check_crossref(deck: Deck) -> list[Finding]:
             )
         ]
     # Names are compared by EL and the number NE, as the format reads them (A3, I2; TOUGH2
-    # guide, p. 172), so "A1101" and "A11 1" name the same element.
+    # guide, p. 172), so "A1101", "A11 1" and "A111 " name the same element.
     defined = {name_key(e.name) for e in deck.elements}
     refs: list[tuple[str, str]] = []
     for c in deck.connections:
-        refs += [(c.element_1, "CONNE"), (c.element_2, "CONNE")]
+        # A name that could not be worked out is None, and T035 reports its record.
+        refs += [
+            (name, "CONNE") for name in (c.element_1, c.element_2) if name is not None
+        ]
     for g in deck.generators:
         refs.append((g.element, "GENER"))
     for ic in deck.initial_conditions:

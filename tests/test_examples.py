@@ -113,6 +113,7 @@ def test_checks_table_matches_the_code():
     )
     assert len(in_code) == 15
     assert documented == in_code
+    assert f"There are {len(in_code)} checks;" in README
 
 
 def test_the_known_limit_that_the_parse_failure_message_names():

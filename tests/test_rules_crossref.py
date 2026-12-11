@@ -119,6 +119,13 @@ def test_unresolved_external_mesh_warns(make_deck):
     assert _c(check_crossref(d)) == ["T031"]
 
 
+def test_a_conne_name_that_could_not_be_worked_out_is_not_a_reference(make_deck):
+    """None stands for a name that could not be worked out, whose record T035 reports
+    (adapter._connections)."""
+    d = make_deck(connections=[Connection("AAA01", "AAA02"), Connection(None, "AAA03")])
+    assert [(f.code, f.location) for f in check_crossref(d)] == [("T030", "AAA03")]
+
+
 def test_eleme_sequence_past_99_is_an_error(make_deck):
     """TOUGH2 guide, p. 172: "the maximum permissible code number NE + NSEQ*NADD is <= 99"."""
     d = make_deck(sequence_issues=[SequenceIssue("ELEME", "A1198", 3, "past 99")])

@@ -10,20 +10,30 @@ toughio 1.15 parses the blocks. Around it, all in memory, so the user's file is 
   before its MOP columns.
 - Reading stops at the first ENDCY or ENDFI that starts a block: "Data records beyond ENDCY
   (or ENDFI) will be ignored" (p. 19).
-- toughio is given a blank record for each record that starts with +++. CONNE, GENER and INCON
-  may end on a +++ record, followed by cross-referencing or restart information, instead of the
-  "ordinary" blank record, and "TOUGH2 will accept this type of input" (p. 176). toughio reads
-  nothing after such a record in CONNE or GENER; with a blank record it reads on.
+- CONNE, GENER and INCON may end on a +++ record, followed by cross-referencing or restart
+  information, instead of the "ordinary" blank record, and "TOUGH2 will accept this type of
+  input" (p. 176). toughio reads nothing after such a record in CONNE or GENER, so it is given a
+  blank record in place of the one that ends either block, and reads on (_plus_closings). ROCKS
+  and ELEME end on a blank record (pp. 162 and 173), so a record in them that starts with +++,
+  such as a rock type or an element named +++01, is data.
 - A negative NAD in ROCKS is given to toughio as a blank one (p. 160; _nad_defaults).
 - toughio reads INDOM without adding its values to ROCKS, so INDOM may come before ROCKS
   (p. 19; _read_toughio).
+- When --eos gives the number of primary variables, toughio reads that many in PARAM.4 and
+  INDOM.2, and parses only the fields that hold them, as Fortran reads only as many fields as
+  it has values for (p. 168; _read_toughio).
 
 A keyword counts only where a block can start. Where each block ends is left to toughio's block
 readers: the records that toughio's block loop reads between blocks are noted (_read_toughio),
-and only those can start a block, so a rock named CONNE or ENDCY is data. INCON is read here
-instead of by toughio, with its NSEQ and NADD fields and the number of records that each
-element's primary variables take (pp. 168-169). So is the rock type in each ELEME record, which
-toughio can read as a number where the guide reads a name (p. 172; _material).
+and only those can start a block, so a rock named CONNE or ENDCY is data.
+
+Element names are taken from the columns of the ELEME, CONNE and GENER records that toughio
+parses, blanks and all, and compared by EL and NE, as the format (A3, I2) reads them (pp. 172-174;
+names.name_key). toughio strips a name and aligns it right, which would make 'A111 ', EL A11 and
+NE 1, into ' A111'. INCON is read here instead of by toughio, with its NSEQ and NADD fields and
+the number of records that each element's primary variables take (pp. 168-169). So is the rock
+type in each ELEME record, which toughio can read as a number where the guide reads a name
+(p. 172; _material).
 
 When toughio cannot parse a line, the file is not read, and LoadError says that the line may be
 input that TOUGH accepts but toughio does not read (README, known limit 5).
@@ -34,10 +44,12 @@ from __future__ import annotations
 import io
 import re
 from dataclasses import dataclass
+from itertools import zip_longest
 from pathlib import Path
 
 import toughio
 import toughio._io.input.tough._read as _toughio_read  # private: see _read_toughio
+from toughio._common import block_to_format  # private: see _NAME_FORMATS
 from toughio._helpers import FileIterator as _FileIterator  # private: see _read_toughio
 
 from .blockscan import KNOWN_BLOCKS, TERMINATORS, keyword_at
@@ -63,6 +75,15 @@ _INCON_SEQUENCE_FIELDS = {5: (5, 5), 6: (5, 4), 7: (4, 4), 8: (4, 3), 9: (3, 3)}
 # MA1 and MA2 in ELEME.1, format (A3, I2, 2I5, A3, A2, 6E10.4), are columns 16-20 (TOUGH2 guide,
 # p. 172). toughio 1.15.1 reads them there for every name length (block_to_format["ELEME"]).
 _MATERIAL_COLUMNS = slice(15, 20)
+# The formats that toughio 1.15.1 parses ELEME, CONNE and GENER.1 records with, by name length
+# (block_to_format; GENER's 0 is the format of its tables). The records parsed with them are
+# noted, so that their element names can be read from their own columns (_read_toughio).
+_NAME_FORMATS = {
+    fmt: (block, length)
+    for block in ("ELEME", "CONNE", "GENER")
+    for length, fmt in block_to_format[block].items()
+    if length
+}
 # A Fortran integer, and a Fortran real in an E20.14 field, once their blanks are dropped. A
 # real is 1.5, 1.5E3, 1.5D3, or 1.5+3 (an exponent without its letter), each with an optional
 # sign.
@@ -132,12 +153,12 @@ def _nad_defaults(records: list[str], start: int | None) -> list[str]:
     will take effect"; ROCKS.1.1 follows only for NAD >= 1, and ROCKS.1.2 and ROCKS.1.3 only for
     NAD >= 2; "A blank record closes the ROCKS data block" (TOUGH2 guide, pp. 160-162). toughio
     1.15.1 reads ROCKS.1.1 for any NAD other than zero, so it is given a negative NAD as a blank
-    one, which reads as zero. The block is walked as toughio walks it, to the first blank record
-    (a +++ record is given to toughio as a blank one).
+    one, which reads as zero. The block is walked as toughio walks it, to the first blank
+    record; a record that starts with +++, such as one for a rock type named +++01, is data.
     """
     out = list(records)
     i = len(out) if start is None else start
-    while i < len(out) and out[i].strip() and not out[i].startswith("+++"):
+    while i < len(out) and out[i].strip():
         nad = _fortran_int(out[i][5:10])
         if nad is None:
             break  # toughio cannot read this NAD either, and says so
@@ -159,19 +180,26 @@ def _name_length(record: str) -> int:
 @dataclass
 class _Reading:
     parsed: dict | None
-    between: list[
-        tuple[int, str]
-    ]  # (line number, record) for each record read between blocks
+    # (line number, record) for each record that toughio's block loop reads between blocks
+    between: list[tuple[int, str]]
+    # (block, name length, record, toughio's fields) for each ELEME, CONNE and GENER.1 record
+    # that toughio parses, in order (_NAME_FORMATS)
+    named: list[tuple[str, int, str, list]]
     error: Exception | None
 
 
-def _read_toughio(records: list[str], n_variables: int | None) -> _Reading:
-    """Parse with toughio, noting which records its block loop reads between blocks.
+def _read_toughio(
+    records: list[str], n_variables: int | None, cut: bool, closings: set[int]
+) -> _Reading:
+    """Parse with toughio, noting which records its block loop reads between blocks, and which
+    records it parses as ELEME, CONNE and GENER.1 records.
 
     toughio's block loop (toughio 1.15.1, _io/input/tough/_read.py, read_buffer) iterates over a
     FileIterator and starts a block where a record begins with that block's keyword; the block's
     reader then takes the block's records through FileIterator.next(). The subclass below notes
-    each record that the loop gets by iterating, outside next().
+    each record that the loop gets by iterating, outside next(). The block readers parse each
+    record with read_record; a record that it parses with one of _NAME_FORMATS is noted, with
+    the fields it returns, so that the record's element names can be read from its columns.
 
     The loop also adds each INDOM entry to the ROCKS entry of the same name, and fails if ROCKS
     has not been read yet. But "The data blocks between the first and last one can be provided
@@ -179,10 +207,22 @@ def _read_toughio(records: list[str], n_variables: int | None) -> _Reading:
     guide, p. 19), and no check uses INDOM's values. So toughio's INDOM reader still reads, and
     parses, INDOM's records, but returns no values to add.
 
-    Both replacements last for this one call, so this function is not safe to run in two
+    With cut, n_variables is the number of primary variables that --eos gives, and PARAM.4 and
+    INDOM.2, format 4E20.14 and 4E20.13 (p. 168), are read as Fortran reads them: as many
+    records as that many values take, four to a record, parsing only the fields that hold a
+    value. Otherwise toughio's own reader parses all four fields of each record.
+
+    The records at the indexes in closings, the +++ records that end CONNE or GENER, are given
+    to toughio as blank ones (_plus_closings).
+
+    The replacements last for this one call, so this function is not safe to run in two
     threads at once.
     """
     between: list[tuple[int, str]] = []
+    named: list[tuple[str, int, str, list]] = []
+    read_indom = _toughio_read._read_indom
+    read_record = _toughio_read.read_record
+    read_primary_variables = _toughio_read.read_primary_variables
 
     class Recorder(_FileIterator):
         inside = 0
@@ -200,20 +240,38 @@ def _read_toughio(records: list[str], n_variables: int | None) -> _Reading:
                 between.append((self.count, line.rstrip("\n")))
             return line
 
-    read_indom = _toughio_read._read_indom
-
     def read_indom_without_values(f, n_variables, eos=None):
         return {"rocks": {}}, read_indom(f, n_variables, eos)[1]
 
-    blocks = sorted(KNOWN_BLOCKS - {"INCON"}) + [
-        "ENDCY"
-    ]  # INCON is read by _read_incon
+    def read_record_noting_names(line, fmt):
+        data = read_record(line, fmt)
+        if fmt in _NAME_FORMATS:
+            named.append((*_NAME_FORMATS[fmt], line.rstrip("\n"), data))
+        return data
+
+    def read_used_fields(f, fmt, n_variables):
+        if not cut:
+            return read_primary_variables(f, fmt, n_variables)
+        data: list = []
+        for start in range(0, n_variables, 4):
+            line = f.next()
+            data += read_record(line[: 20 * min(4, n_variables - start)], fmt)
+        return data
+
+    replacements = {
+        "FileIterator": Recorder,
+        "_read_indom": read_indom_without_values,
+        "read_record": read_record_noting_names,
+        "read_primary_variables": read_used_fields,
+    }
+    originals = {name: getattr(_toughio_read, name) for name in replacements}
+    # INCON is read by _read_incon.
+    blocks = sorted(KNOWN_BLOCKS - {"INCON"}) + ["ENDCY"]
     text = "".join(
-        ("" if record.startswith("+++") else record) + "\n" for record in records
+        ("" if i in closings else record) + "\n" for i, record in enumerate(records)
     )
-    original = _toughio_read.FileIterator
-    _toughio_read.FileIterator = Recorder
-    _toughio_read._read_indom = read_indom_without_values
+    for name, replacement in replacements.items():
+        setattr(_toughio_read, name, replacement)
     try:
         parsed = dict(
             toughio.read_input(
@@ -227,9 +285,9 @@ def _read_toughio(records: list[str], n_variables: int | None) -> _Reading:
     except _READ_ERRORS as e:
         parsed, error = None, e
     finally:
-        _toughio_read.FileIterator = original
-        _toughio_read._read_indom = read_indom
-    return _Reading(parsed, between, error)
+        for name, original in originals.items():
+            setattr(_toughio_read, name, original)
+    return _Reading(parsed, between, named, error)
 
 
 @dataclass
@@ -264,15 +322,50 @@ def _structure(reading: _Reading, records: list[str], first: int) -> _Structure:
     return _Structure(starts, terminator, multi)
 
 
+def _plus_closings(
+    records: list[str], reading: _Reading, starts: dict[str, int]
+) -> set[int]:
+    """The indexes of the +++ records that end CONNE and GENER in this reading (TOUGH2 guide,
+    p. 176).
+
+    toughio's CONNE and GENER readers stop at the first blank or +++ record that stands where a
+    CONNE.1 or a GENER.1 record could; after a +++ record, toughio reads the rest of the file as
+    comments, without parsing it, so its block loop reads no more records, and the reading does
+    not fail. After a blank record, the loop reads the next record. So in a reading that did not
+    fail, a +++ record after the keyword ends the block if no record between the two was read
+    by the loop. A reading that failed stopped at no +++ record before the line it failed on,
+    and gives none. (toughio fails on a +++ record where a GENER.1.1, 1.2 or 1.3 record
+    belongs, which is not a number.) Any other +++ record is given to toughio as it is: in
+    ROCKS and ELEME, which end on a blank record (pp. 162 and 173), it is data, and INCON is
+    read by _read_incon.
+    """
+    if reading.error is not None:
+        return set()
+    lines = sorted(line for line, _ in reading.between)
+    out: set[int] = set()
+    for keyword in ("CONNE", "GENER"):
+        # The keyword's line number is the index of the record after it.
+        start = starts.get(keyword)
+        if start is None:
+            continue
+        stop = next((line - 1 for line in lines if line > start), len(records))
+        for i in range(start, stop):
+            if records[i].startswith("+++"):
+                out.add(i)
+                break
+    return out
+
+
 @dataclass
 class _File:
     first_line: str
     records: list[str]
     parsed: dict
     structure: _Structure
+    named: list[tuple[str, int, str, list]]  # as in _Reading
 
 
-def _load(path: str | Path, what: str, titled: bool) -> _File:
+def _load(path: str | Path, what: str, titled: bool, eos: str | None = None) -> _File:
     """Read one file, deck or MESH. Raises LoadError naming the file, as the caller gave it,
     and the reason."""
 
@@ -303,30 +396,37 @@ def _load(path: str | Path, what: str, titled: bool) -> _File:
     records = [line.ljust(RECORD_LENGTH) for line in lines]
     if titled:
         records[0] = " " * RECORD_LENGTH
-    n_variables = None
-    reading = _read_toughio(records, n_variables)
+    multi = None
+    n_variables, cut = _toughio_variables(eos, None, None)
+    closings: set[int] = set()
+    reading = _read_toughio(records, n_variables, cut, closings)
     structure = _structure(reading, records, first)
     # Read again while a reading shows that toughio should be given something else: no records
-    # after the terminator; each negative NAD blank (p. 160); and, when MULTI sets NKIN, NKIN + 1
-    # primary variables in PARAM.4 and INDOM, where toughio would take NK + 1 (pp. 162 and 168).
-    # A reading that stops early shows less than the next one, so each of these three changes
-    # can come on a later pass, but each comes once: a fourth pass finds nothing left to change.
-    for _ in range(4):
-        nk, nkin = structure.multi or (None, None)
-        wanted = nkin + 1 if nkin and nkin != nk else None
+    # after the terminator; each negative NAD blank (p. 160); the number of primary variables
+    # in PARAM.4 and INDOM, once MULTI shows NK and NKIN (pp. 162 and 168); and a blank record
+    # in place of the +++ record that ends CONNE, and of the one that ends GENER (p. 176). A
+    # reading that stops early shows less than the next one, so each of these five changes can
+    # come on a later pass, but each comes once (MULTI, once read, is kept): a sixth pass finds
+    # nothing left to change.
+    for _ in range(6):
+        multi = structure.multi or multi
+        nk, nkin = multi or (None, None)
+        wanted = _toughio_variables(eos, nk, nkin)
         end = structure.terminator or len(records)
         corrected = _nad_defaults(records[:end], structure.starts.get("ROCKS"))
-        if corrected == records and wanted == n_variables:
+        more = closings | _plus_closings(records, reading, structure.starts)
+        if corrected == records and wanted == (n_variables, cut) and more == closings:
             break
-        records, n_variables = corrected, wanted
-        reading = _read_toughio(records, n_variables)
+        records, (n_variables, cut), closings = corrected, wanted, more
+        reading = _read_toughio(records, n_variables, cut, closings)
         structure = _structure(reading, records, first)
     if reading.error is not None:
         why = reason(reading.error)
+        nk, nkin = multi or (None, None)
         nkin_note = (
-            f"MULTI sets NKIN = {n_variables - 1}, so PARAM.4 and INDOM were read with "
+            f"MULTI sets NKIN = {nkin}, so PARAM.4 and INDOM were read with "
             f"NKIN + 1 = {n_variables} primary variables"
-            if n_variables
+            if nkin and nkin != nk and n_variables == nkin + 1
             else ""
         )
         if _ToughioReadError is not None and isinstance(
@@ -345,7 +445,7 @@ def _load(path: str | Path, what: str, titled: bool) -> _File:
         elif nkin_note:
             why += f" ({nkin_note})"
         raise fail(why) from reading.error
-    return _File(lines[0], records, reading.parsed or {}, structure)
+    return _File(lines[0], records, reading.parsed or {}, structure, reading.named)
 
 
 def _read_incon(
@@ -418,83 +518,73 @@ def _read_incon(
     return elements, issues
 
 
-def _materials(file: _File) -> dict[str, str]:
-    """Columns 16-20 of each record in the file's ELEME block, by element name.
+def _elements(file: _File, issues: list[SequenceIssue]) -> list[Element]:
+    """The elements of the file's ELEME records, each named as its record spells it.
 
-    The block's records run to the first blank record, or +++ record, which toughio is given as
-    a blank one: where toughio's ELEME reader stops. Each name is made as that reader makes it
-    (toughio 1.15.1, _read_eleme: the name field without its blanks, aligned right to the name
-    length, then without its leading blanks if it is all letters), so that it is the name of
-    toughio's element; a later record of the same name replaces an earlier one, as in toughio's
-    dict. The name length is that of toughio's longest name, which is its name length unless
-    every name is all letters; an element whose name is not found here keeps toughio's reading
-    of the field (_elements).
+    A name is the record's first columns, as many as toughio's name length (five, the guide's
+    EL and NE, p. 172), blanks and all; names are compared by EL and NE (names.name_key). The
+    rock type is columns 16-20, read by the guide's rule (_material). A name given in two
+    records keeps its last record's fields, as toughio keeps it.
     """
-    elements = file.parsed.get("elements") or {}
-    start = file.structure.starts.get("ELEME")
-    if not elements or start is None:
-        return {}
-    length = max(len(name) for name in elements)
-    fields: dict[str, str] = {}
-    for record in file.records[start:]:
-        if not record.strip() or record.startswith("+++"):
-            break
-        name = f"{record[:length].strip():>{length}}"
-        fields[name.lstrip() if name.lstrip().isalpha() else name] = record[
-            _MATERIAL_COLUMNS
-        ]
-    return fields
-
-
-def _elements(
-    parsed: dict, materials: dict[str, str], issues: list[SequenceIssue]
-) -> list[Element]:
+    records: dict[str, tuple[str, list]] = {}
+    for block, length, record, data in file.named:
+        if block == "ELEME":
+            records[record[:length]] = (record, data)
     out: list[Element] = []
-    for name, props in (parsed.get("elements") or {}).items():
-        props = props or {}
-        rock = (
-            _material(materials[name]) if name in materials else props.get("material")
-        )
-        names, problem = expand(name, props.get("nseq"), props.get("nadd"))
+    for name, (record, data) in records.items():
+        rock = _material(record[_MATERIAL_COLUMNS])
+        names, problem = expand(name, data[1], data[2])
         if problem:
-            issues.append(SequenceIssue("ELEME", name, props.get("nseq") or 0, problem))
+            issues.append(SequenceIssue("ELEME", name, data[1] or 0, problem))
         out += [Element(other, rock) for other in names]
     return out
 
 
-def _connections(
-    parsed: dict, name_length: int, issues: list[SequenceIssue]
-) -> list[Connection]:
-    # toughio keys each CONNE record by its two names written together (README, known limit 1).
+def _connections(file: _File, issues: list[SequenceIssue]) -> list[Connection]:
+    """The connections of the file's CONNE records, each name as its record spells it.
+
+    The two names are the record's first two names' worth of columns, at toughio's name length,
+    blanks and all (see _elements). NSEQ more connections follow, the first element's code number
+    stepping by NAD1 and the second's by NAD2 (TOUGH2 guide, p. 173). Each name is stepped by
+    itself, so where one cannot be, past 99, below 0, or for want of a code number, the other's
+    names go on, and the names that could not be worked out are None. A record given twice keeps
+    its last record's fields, as toughio keeps it.
+    """
+    records: dict[str, tuple[int, list]] = {}
+    for block, length, record, data in file.named:
+        if block == "CONNE":
+            records[record[: 2 * length]] = (length, data)
     out: list[Connection] = []
-    for key, props in (parsed.get("connections") or {}).items():
-        props = props or {}
-        nseq = props.get("nseq") or 0
-        nad1, nad2 = (list(props.get("nadd") or []) + [0, 0])[:2]
-        first, problem_1 = expand(key[:name_length], nseq, nad1)
-        second, problem_2 = expand(key[name_length:], nseq, nad2)
-        out += [Connection(a, b) for a, b in zip(first, second)]
+    for key, (length, data) in records.items():
+        nseq = data[1] or 0
+        first, problem_1 = expand(key[:length], nseq, data[2])
+        second, problem_2 = expand(key[length:], nseq, data[3])
+        out += [Connection(a, b) for a, b in zip_longest(first, second)]
         if problem_1 or problem_2:
             issues.append(SequenceIssue("CONNE", key, nseq, problem_1 or problem_2))
     return out
 
 
-def _generators(parsed: dict, issues: list[SequenceIssue]) -> list[Generator]:
+def _generators(file: _File, issues: list[SequenceIssue]) -> list[Generator]:
+    """The sinks and sources of the file's GENER.1 records, each element named as its record
+    spells it (see _elements)."""
     out: list[Generator] = []
-    for g in parsed.get("generators") or []:
-        nseq = g.get("nseq") or 0
-        if g.get("type") == "DELV":
+    for block, length, record, data in file.named:
+        if block != "GENER":
+            continue
+        name, nseq = record[:length], data[2] or 0
+        if data[7] == "DELV":
             nseq = 0  # NSEQ is "not applicable for TYPE = DELV" (TOUGH2 guide, p. 174)
-        names, problem = expand(g["label"], nseq, g.get("nadd"))
+        names, problem = expand(name, nseq, data[3])
         # Sink/source names step by NADS (p. 174). One that cannot step keeps its name: no
         # check uses these names.
-        source = g.get("name") or ""
+        source = data[1] or ""
         out += [
-            Generator(name, step(source, k * (g.get("nads") or 0)) or source)
-            for k, name in enumerate(names)
+            Generator(element, step(source, k * (data[4] or 0)) or source)
+            for k, element in enumerate(names)
         ]
         if problem:
-            issues.append(SequenceIssue("GENER", g["label"], nseq, problem))
+            issues.append(SequenceIssue("GENER", name, nseq, problem))
     return out
 
 
@@ -513,32 +603,45 @@ def _incon_variables(
     return None, False
 
 
+def _toughio_variables(
+    eos: str | None, nk: int | None, nkin: int | None
+) -> tuple[int | None, bool]:
+    """How many primary variables toughio is to read in PARAM.4 and INDOM.2, and whether only
+    the fields that hold them are parsed (_read_toughio).
+
+    When --eos gives the number (_incon_variables), that number, and only those fields. When it
+    does not, toughio's own count, NK + 1 from MULTI, which toughio reads itself, or else as many
+    records as read as numbers; but NKIN + 1 when MULTI sets NKIN, the "number of mass
+    components in INCON data (default is NKIN = NK)" (TOUGH2 guide, p. 162), as the initial
+    conditions then hold NKIN + 1 primary variables (p. 168).
+    """
+    count, from_module = _incon_variables(eos, nk or None, nkin or None)
+    if from_module:
+        return count, True
+    return (nkin + 1 if nkin and nkin != nk else None), False
+
+
 def load_deck(
     path: str | Path, eos: str | None = None, mesh_path: str | Path | None = None
 ) -> Deck:
     """Read a deck, and a MESH file if one is given. Raises LoadError naming the file."""
     if mesh_path is not None and str(mesh_path) == "":
         raise LoadError("could not load MESH file '': no file name was given")
-    deck = _load(path, "deck", titled=True)
+    deck = _load(path, "deck", titled=True, eos=eos)
     mesh = (
         _load(mesh_path, "MESH file", titled=False) if mesh_path is not None else None
     )
-    mesh_parsed = mesh.parsed if mesh else {}
-    # Names are as long as the first element's, in the deck or else in the MESH file; toughio
+    files = [deck, mesh] if mesh else [deck]
+    # INCON's names are as long as the deck's element names, or else the MESH file's; toughio
     # reads all of a file's names at one length (README, known limit 1).
-    first_names = [
-        *(deck.parsed.get("elements") or {}),
-        *(mesh_parsed.get("elements") or {}),
-    ]
-    name_length = len(first_names[0]) if first_names else None
-    issues: list[SequenceIssue] = []
-    elements = _elements(deck.parsed, _materials(deck), issues)
-    if mesh:
-        elements += _elements(mesh.parsed, _materials(mesh), issues)
-    connections = _connections(deck.parsed, name_length or 5, issues) + _connections(
-        mesh_parsed, name_length or 5, issues
+    name_length = next(
+        (length for f in files for block, length, _, _ in f.named if block == "ELEME"),
+        None,
     )
-    generators = _generators(deck.parsed, issues)
+    issues: list[SequenceIssue] = []
+    elements = [e for f in files for e in _elements(f, issues)]
+    connections = [c for f in files for c in _connections(f, issues)]
+    generators = _generators(deck, issues)
     starts, terminator = deck.structure.starts, deck.structure.terminator
     nk, nkin = deck.structure.multi or (None, None)
     nk, nkin = nk or None, nkin or None
