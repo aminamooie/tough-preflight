@@ -3,6 +3,8 @@
 **Catch an input error before a reservoir simulation.** This Python CLI checks TOUGH3
 decks using [toughio](https://github.com/keurfonluu/toughio). It runs offline and needs
 no simulator license. Use it locally or in a batch submission script.
+I set the rules for this [extraction from a prototype](#where-it-came-from)
+and worked with AI coding agents.
 
 ![Two cells, two temperatures. Without START, reversing the records associates the first cell with 80 °C instead of 15 °C. T037 reports the swap at line 24.](docs/assignment.svg)
 
@@ -450,14 +452,16 @@ The CI workflow (`.github/workflows/ci.yml`) runs `ruff check`, `ruff format --c
 Extracted in December 2026 from a private prototype, at its commit 6f5426e, which is not in
 this repository. The history of this repository starts at the extraction.
 
-The example decks were written for this repository with `toughio.write_input` (toughio
-1.15.1), and their trailing blanks were trimmed; in `conne-before-eleme/` the CONNE block was
-then moved above ELEME, and in `incon-count/` the record of primary variables for A11 1 was
-removed. None of them is copied from the TOUGH3 distribution.
+We generated the original example decks with `toughio.write_input` (toughio 1.15.1)
+and trimmed the trailing blanks. In `conne-before-eleme/` we then moved CONNE above ELEME.
+In `incon-count/` we removed the record of primary variables for A11 1. The ordered and
+swapped examples use distinct temperatures and differ in the order of the two complete
+initial-condition entries. No example comes from the TOUGH3 distribution.
 
 ## How it was built
 
-Written with AI coding agents working under the author's rules, and reviewed by a second model.
+AI coding agents implemented the checks under my rules. A second model reviewed the
+original checker. The order checks and examples were added during a later Codex pass.
 
 ## License
 
