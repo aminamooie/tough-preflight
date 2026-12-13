@@ -3,8 +3,6 @@
 **Catch an input error before a reservoir simulation.** This Python CLI checks TOUGH3
 decks using [toughio](https://github.com/keurfonluu/toughio). It runs offline and needs
 no simulator license. Use it locally or in a batch submission script.
-I set the rules for this [extraction from a prototype](#where-it-came-from)
-and worked with AI coding agents.
 
 ![Two cells, two temperatures. Without START, reversing the records associates the first cell with 80 °C instead of 15 °C. T037 reports the swap at line 24.](docs/assignment.svg)
 
@@ -460,8 +458,10 @@ initial-condition entries. No example comes from the TOUGH3 distribution.
 
 ## How it was built
 
-AI coding agents implemented the checks under my rules. A second model reviewed the
-original checker. The order checks and examples were added during a later Codex pass.
+The checker uses toughio for parsing. The diagnostics include a second pass over
+the original fixed-width records. That pass preserves details such as duplicate
+entries and source line numbers. The [checks](#checks) identify which decisions
+come from the manual and which are engineering judgments.
 
 ## License
 
