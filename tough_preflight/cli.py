@@ -5,6 +5,7 @@ from enum import Enum
 import typer
 from . import __version__
 from .findings import ValidationReport, Severity
+from .model import Deck
 from .validator import validate
 from .adapter import LoadError, load_deck
 
@@ -66,6 +67,18 @@ def render_report(report: ValidationReport, as_json: bool) -> tuple[str, int]:
     return "\n".join(lines), code
 
 
+def positional_check_skipped(deck: Deck, report: ValidationReport) -> bool:
+    """An inline INCON without START needs a positional comparison.
+
+    Only use a report from validate(deck). The checker flags an unavailable
+    external grid (T031), uncertain record boundaries (T036), or an ambiguous
+    ordering (T038). This tells a caller why a clean exit could be inconclusive.
+    """
+    if deck.has_start or "START" in deck.block_order or "INCON" not in deck.block_order:
+        return False
+    return any(f.code in {"T031", "T036", "T038"} for f in report.findings)
+
+
 @app.command("validate")
 def validate_deck(
     path: str = typer.Argument(
@@ -80,6 +93,11 @@ def validate_deck(
         help="MESH file with ELEME and CONNE blocks to check references against.",
     ),
     json_out: bool = typer.Option(False, "--json", help="Print findings as JSON."),
+    fail_on_skipped_order: bool = typer.Option(
+        False,
+        "--fail-on-skipped-order",
+        help="Exit 3 if an inline INCON without START needed an order check and it could not be completed. Errors still exit 1.",
+    ),
     profile: Profile = typer.Option(
         None,
         "--profile",
@@ -96,6 +114,11 @@ def validate_deck(
         print(f"error: {e}", file=sys.stderr)
         raise typer.Exit(2)
     profiles = [profile.value] if profile is not None else []
-    out, code = render_report(validate(deck, profiles=profiles), json_out)
+    report = validate(deck, profiles=profiles)
+    out, code = render_report(report, json_out)
+    if fail_on_skipped_order and code == 0 and positional_check_skipped(deck, report):
+        code = 3
+        if not json_out:
+            out += "\nINCON order remains unverified (exit 3)."
     typer.echo(out)
     raise typer.Exit(code)

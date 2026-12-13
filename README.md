@@ -49,10 +49,28 @@ tests were run with toughio 1.15.1; newer toughio releases have not been tested.
 ## Use in CI
 
 ```sh
-tough-preflight validate examples/ordered/INFILE --eos EOS3 --json > findings.json
+tough-preflight validate examples/ordered/INFILE --eos EOS3 --fail-on-skipped-order --json > findings.json
 ```
 
-The command itself returns a nonzero status on an error. Archive `findings.json` even
+**Do you want to stop a batch when the tool cannot check the assignment?** With
+`--fail-on-skipped-order` an unresolved positional check exits **3**. A demonstrated
+input error still exits **1**. The JSON contains exactly the same findings with
+or without the flag, so a caller can distinguish missing evidence from a bad deck.
+
+| Try `tough-preflight validate` with `--eos EOS3 --fail-on-skipped-order` | Exit | Explanation |
+|---|---:|---|
+| `examples/ordered/INFILE` | 0 | Both complete records match grid order. |
+| `examples/swapped/INFILE` | 1 | T037 identifies the first mismatch on line 24. |
+| `examples/external-mesh/INFILE` | 3 | T031 says the grid is unavailable. The order is unknown. |
+| `examples/external-mesh/INFILE --mesh examples/external-mesh/MESH` | 1 | With the grid, T033 identifies a missing element. |
+
+The flag applies only to an inline `INCON` without `START`. A missing external grid
+(T031), uncertain record boundaries (T036) or ambiguous element order (T038)
+can prevent this comparison. Flexible ordering with `START` and inputs without
+inline initial conditions are outside this check. Other warnings keep their
+usual status. No files are changed.
+
+Archive `findings.json` even
 when the step fails. Check warnings and notes before submitting a run. For example,
 T031 means the external grid is missing, so supply `--mesh`. A clean check cannot
 establish physical validity, convergence or the contents of an external restart file.
@@ -65,7 +83,7 @@ in a consistent version.
 ## Usage
 
 ```text
-tough-preflight validate DECK [--eos NAME] [--mesh FILE] [--profile geothermal] [--json]
+tough-preflight validate DECK [--eos NAME] [--mesh FILE] [--profile geothermal] [--fail-on-skipped-order] [--json]
 tough-preflight --version
 ```
 
@@ -77,10 +95,11 @@ tough-preflight --version
   separate file. Its elements and connections are added to the deck's before the
   cross-reference checks run. An empty file name is refused.
 - `--profile geothermal`: also run T042 (see Checks).
+- `--fail-on-skipped-order` exits 3 for an [unresolved positional check](#use-in-ci) when no error takes precedence.
 - `--json`: print the findings as a JSON list, with `code`, `severity`, `message`, `location`
   and `suggestion` for each.
 
-Exit status: 0 if there are no errors (warnings and notes do not count), 1 if there is at least
+By default the status is 0 if there are no errors (warnings and notes do not count), 1 if there is at least
 one error, 2 if the deck or the MESH file cannot be read or an option is wrong. When a file
 cannot be read, the message names that file and says why. A file that toughio cannot parse
 counts as one that cannot be read, even where TOUGH may read it (known limit 5).
