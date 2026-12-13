@@ -64,7 +64,7 @@ def test_eleme_sequence_past_99(tmp_path):
         )
     )
     found, ok = findings(tmp_path, text)
-    assert found == [("T034", "error", "A1199")] and not ok
+    assert found == [("T038", "info", "INCON"), ("T034", "error", "A1199")] and not ok
 
 
 @pytest.mark.parametrize(
@@ -85,7 +85,10 @@ def test_conne_sequence(tmp_path, nad2, expected):
 
 def test_incon_sequence_without_start(tmp_path):
     """Without START, INCON and ELEME correspond one to one (TOUGH2 guide, p. 162)."""
-    assert findings(tmp_path, edited(("\nA11 1\n", "\nA11 1    1    1\n"))) == (
+    # The expansion already includes cell 2. Keeping its explicit entry duplicates it.
+    expanded = edited(("\nA11 1\n", "\nA11 1    1    1\n"))
+    assert findings(tmp_path, expanded) == ([("T037", "error", "line 26")], False)
+    assert findings(tmp_path, edited((f"A11 2\n{VALUES}\n", ""), text=expanded)) == (
         [],
         True,
     )
@@ -401,7 +404,13 @@ def test_an_element_whose_name_begins_with_plus_signs(tmp_path):
         (CONNE_RECORD, "A11 1+++02                   3"),
         (f"A11 2\n{VALUES}\n", ""),
     )
-    assert findings(tmp_path, text) == ([], True)
+    # A partial INCON is only allowed with START. The name in ELEME
+    # itself must still resolve, even though it begins with +++.
+    assert findings(tmp_path, text) == ([("T037", "error", "INCON")], False)
+    assert findings(tmp_path, edited(("\nMULTI", "\nSTART\nMULTI"), text=text)) == (
+        [],
+        True,
+    )
 
 
 def test_an_element_whose_name_begins_with_plus_signs_in_a_mesh_file(tmp_path):

@@ -69,24 +69,22 @@ def check_crossref(deck: Deck) -> list[Finding]:
                 Severity.INFO,
                 "T030 and T033 may have missed INCON names that read as numbers, such as "
                 "12345: without the number of primary variables, from --eos or MULTI, "
-                "such a name cannot be told from a record of primary variables",
+                "such a name cannot be told from a record of primary variables. "
+                "Positional check T037 was skipped.",
             )
         )
     rockset = set(deck.rocks)
     for e in deck.elements:
         if e.rock is None:
-            # Blank MA1/MA2 read as None (adapter._material). TOUGH3: "If no material
-            # information is provided, an error message will be printed out (see Figure 3), and
-            # the simulation will stop running" (EOS addenda, p. 89). The TOUGH2 guide v2.0
-            # instead assigned such an element to the first ROCKS domain (p. 172); this tool
-            # checks TOUGH3 decks.
+            # The TOUGH3 guide's change notes (p. 163) and the EOS addenda
+            # (p. 89) are stricter than its ELEME text (p. 72). Require an
+            # explicit material instead of guessing the simulator version.
             out.append(
                 Finding(
                     "T032",
                     Severity.ERROR,
-                    f"element '{e.name}' has a blank rock type, which stops TOUGH3 "
-                    f"(EOS addenda, p. 89); TOUGH2 v2.0 gave it the first ROCKS "
-                    f"entry (TOUGH2 guide, p. 172)",
+                    f"element '{e.name}' has a blank rock type. Specify a material "
+                    "(TOUGH3 change notes, p. 163 and EOS addenda, p. 89).",
                     suggestion="give the element a rock type from ROCKS",
                     location=e.name,
                 )

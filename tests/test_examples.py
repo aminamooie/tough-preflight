@@ -111,7 +111,7 @@ def test_checks_table_matches_the_code():
     in_code = dict(
         re.findall(r'Finding\(\s*"(T\d{3})",\s*Severity\.(ERROR|WARNING|INFO)', source)
     )
-    assert len(in_code) == 16
+    assert len(in_code) == 19
     assert documented == in_code
     assert f"There are {len(in_code)} checks;" in README
 

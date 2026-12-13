@@ -30,6 +30,8 @@ class InitialCondition:
     # the number its variables need. None when that number is not known, and for the names an
     # NSEQ sequence adds, which share the first name's records.
     records: int | None = None
+    # One-based line of the parent INCON.1 record, also for expanded names.
+    line: int | None = field(default=None, compare=False)
 
 
 @dataclass
@@ -64,3 +66,5 @@ class Deck:
     # False when INCON was read without the number of primary variables, from --eos or MULTI,
     # so that its records were told apart by whether their first field reads as a number (T036).
     incon_variables_known: bool = True
+    # Why positional assignment cannot be inferred from the supplied files, if known.
+    position_limit: str | None = None

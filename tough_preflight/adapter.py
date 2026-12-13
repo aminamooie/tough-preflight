@@ -484,6 +484,7 @@ def _read_incon(
         if not record.strip() or record.startswith("+++") or keyword_at(record):
             break
         name_length = name_length or _name_length(record)
+        source_line = i + 1
         name = record[:name_length]
         width_1, width_2 = _INCON_SEQUENCE_FIELDS.get(name_length, (5, 5))
         nseq = _fortran_int(record[name_length : name_length + width_1]) or 0
@@ -512,8 +513,8 @@ def _read_incon(
         if blank_last and (i >= end or keyword_at(records[i])):
             found, i = found - 1, i - 1  # that blank record closed the block
         names, problem = expand(name, nseq, nadd)
-        elements.append(InitialCondition(name, found if needed else None))
-        elements += [InitialCondition(other) for other in names[1:]]
+        elements.append(InitialCondition(name, found if needed else None, source_line))
+        elements += [InitialCondition(other, line=source_line) for other in names[1:]]
         if problem:
             issues.append(SequenceIssue("INCON", name, nseq, problem))
     return elements, issues
@@ -622,6 +623,28 @@ def _toughio_variables(
     return (nkin + 1 if nkin and nkin != nk else None), False
 
 
+def _position_limit(deck: _File, mesh: _File | None) -> str | None:
+    """Detect cases where a parsed list does not determine the simulator's grid order."""
+    starts = deck.structure.starts
+    if mesh and "ELEME" in starts:
+        return "both inline ELEME and an external MESH were supplied"
+    if "MESHM" in starts:
+        return "a generated mesh may change element order"
+    if "MOMOP" in starts:
+        i = starts["MOMOP"]
+        settings = deck.records[i].ljust(27) if i < len(deck.records) else ""
+        if not settings or settings[1] not in " 05" or settings[26] not in " 0":
+            return "MOMOP may change name width or generate element names"
+    names = [
+        record[:width]
+        for block, width, record, _ in (mesh or deck).named
+        if block == "ELEME"
+    ]
+    if len(names) != len(set(names)):
+        return "an ELEME name occurs in multiple records"
+    return None
+
+
 def load_deck(
     path: str | Path, eos: str | None = None, mesh_path: str | Path | None = None
 ) -> Deck:
@@ -670,4 +693,5 @@ def load_deck(
         sequence_issues=issues,
         uses_external_mesh="ELEME" not in starts,
         incon_variables_known=count is not None,
+        position_limit=_position_limit(deck, mesh) if "INCON" in starts else None,
     )

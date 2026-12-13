@@ -227,7 +227,7 @@ def test_blank_rock_type_draws_t032(tmp_path: Path):
     assert [e.rock for e in load_deck(p, eos="EOS1").elements] == ["POMED", None]
     [f] = validate(load_deck(p, eos="EOS1")).findings
     assert (f.code, f.location) == ("T032", "AAA 2")
-    assert "which stops TOUGH3" in f.message
+    assert "Specify a material" in f.message
 
 
 def test_deck_whose_rock_types_are_all_blank_draws_t032_for_each(tmp_path: Path):

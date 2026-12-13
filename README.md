@@ -1,27 +1,17 @@
 # tough-preflight
 
-tough-preflight checks a TOUGH3 input deck for structural mistakes before a run. It reads the
-deck with [toughio](https://github.com/keurfonluu/toughio) and reports, each under a check ID:
+**Catch an input error before a reservoir simulation.** This Python CLI checks TOUGH3
+decks using [toughio](https://github.com/keurfonluu/toughio). It runs offline and needs
+no simulator license. Use it locally or in a batch submission script.
 
-- a missing ENDCY/ENDFI record or ROCKS block, a CONNE block placed before ELEME, and a title
-  that begins with a block keyword;
-- element names used in CONNE, GENER or INCON that are not defined in ELEME or in a separate
-  MESH file, counting the names that a record's NSEQ field adds, and rock types in ELEME that
-  are blank or not defined in ROCKS;
-- an EOS module name that is neither on LBNL's list of TOUGH3 modules nor in toughio's table of
-  modules, and INCON entries whose primary variables are missing a record.
+![Two cells, two temperatures. Without START, reversing the records associates the first cell with 80 °C instead of 15 °C. T037 reports the swap at line 24.](docs/assignment.svg)
 
-Record formats are checked as the *TOUGH2 User's Guide, Version 2.0* (LBNL, 1999) defines them,
-in decks that toughio 1.15 can parse (see [How it reads a deck](#how-it-reads-a-deck)), except
-where LBNL's TOUGH3 documentation says otherwise: a blank rock type (see T032). The TOUGH3
-User's Guide could not be downloaded when this release was prepared, so no check was compared
-with it. There are 16 checks; one of them runs only when asked for. The [Checks](#checks)
-table gives the basis of each: the LBNL document it follows, with pages, or a judgment call
-made by this tool. A check reports an error only where the guides say the deck is wrong; a
-judgment call is a warning or a note. The tool does not check values against physical ranges,
-and it does not run TOUGH3.
+Both names exist. Both records parse. **Their order is wrong.** Without `START`, TOUGH3
+assigns initial conditions by position ([User’s Guide, pp. 45–46](https://tough.lbl.gov/assets/files/Tough3/TOUGH3_Users_Guide_v2.pdf#page=53)).
+Compare the [swapped deck](examples/swapped/INFILE#L23-L27) with the [corrected deck](examples/ordered/INFILE#L23-L27).
+The temperatures illustrate the documented mapping. This tool checks structure and never runs TOUGH3.
 
-TOUGH3 is developed by Lawrence Berkeley National Laboratory. This project is independent and is not affiliated with or endorsed by LBNL.
+[Quick start](#quick-start) · [Use in CI](#use-in-ci) · [All checks](#checks) · [Examples](#examples) · [Sources](#sources)
 
 ## Quick start
 
@@ -31,25 +21,43 @@ You need Python 3.11 or newer and a clone of this repository. From the root of t
 python3 -m venv .venv
 . .venv/bin/activate
 pip install .
-tough-preflight validate examples/dangling-references/INFILE --eos EOS3
+tough-preflight validate examples/swapped/INFILE --eos EOS3
 ```
 
 On Windows, the first two lines are `py -m venv .venv` and `.venv\Scripts\activate`.
 
-The `tough-preflight` command prints the following and exits with status 1, because the deck
-has an error:
+Expected output, exit code **1** (error)
 
 ```text
-WARNING T030: CONNE references element 'A11 3' not in ELEME/MESH; the guide does not say what TOUGH does with such a record
-WARNING T030: GENER references element 'A11 3' not in ELEME/MESH; the guide does not say what TOUGH does with such a record
-ERROR T032: element 'A11 2' uses material 'CLAY1' not in ROCKS
+ERROR T037: Without START, INCON must follow grid order. At position 1 (line 24), expected 'A11 1', found 'A11 2'.
 
-3 finding(s): 1 error(s), 2 warning(s)
+1 finding(s): 1 error(s), 0 warning(s)
 ```
+
+Move the two **complete** entries, each name with its primary variables. Changing only
+the names leaves the temperatures in the wrong places. The [fixed deck](examples/ordered/INFILE)
+returns **0** with no findings. If `START` precedes `INCON`, a subset in a different order
+is permitted. The checker never rewrites those values.
 
 `pip install .` installs toughio 1.15.x: `pyproject.toml` pins `toughio>=1.15,<1.16`, because
 the checks rely on how toughio 1.15 reads a deck, and some tests import its internals. The
 tests were run with toughio 1.15.1; newer toughio releases have not been tested.
+
+## Use in CI
+
+```sh
+tough-preflight validate examples/ordered/INFILE --eos EOS3 --json > findings.json
+```
+
+The command itself returns a nonzero status on an error. Archive `findings.json` even
+when the step fails. Check warnings and notes before submitting a run. For example,
+T031 means the external grid is missing, so supply `--mesh`. A clean check cannot
+establish physical validity, convergence or the contents of an external restart file.
+
+For a different failure, [this deck](examples/dangling-references/INFILE) references
+cell `A11 3` twice and assigns `CLAY1` to `A11 2` without defining it. The CLI reports
+two T030 warnings and a T032 error. [Compare the references and material](examples/valid/INFILE)
+in a consistent version.
 
 ## Usage
 
@@ -147,6 +155,10 @@ of the TOUGH2 guide):
 
 ## Checks
 
+There are 19 checks; one runs only on request. The table separates documented format
+rules from the tool’s judgments. Rules cite the edition checked. The TOUGH3 review
+covered the topics below, without revalidating every legacy format against that edition.
+
 The last column gives the basis of each check: "Format" with the pages of the guide that define
 what it checks (printed page numbers; the guides are listed under [Sources](#sources)), or
 "Judgment call" for a choice made by this tool.
@@ -157,13 +169,16 @@ what it checks (printed page numbers; the guides are listed under [Sources](#sou
 | T011 | WARNING | The deck has no ROCKS block. | Judgment call |
 | T012 | ERROR | The deck has no ENDCY or ENDFI record. | Format: TOUGH2 guide, pp. 19, 20 and 176 |
 | T020 | ERROR | The CONNE block comes before the ELEME block. | Format: TOUGH2 guide, p. 19 |
+| T021 | ERROR | START follows INCON. | TOUGH3 guide, pp. 45–46 |
 | T030 | WARNING | A CONNE or GENER record, or an INCON record in a deck with START, names an element that is in neither ELEME nor the `--mesh` file. Reported once per name and block. | Judgment call: the TOUGH2 guide (pp. 168, 173-174) does not say what TOUGH does with such a record |
 | T031 | WARNING | The deck has no ELEME block and no `--mesh` was given, so T030, T032 and T033 did not run. | Judgment call |
-| T032 | ERROR | An ELEME record names a rock type that is not in ROCKS, gives a rock type number that is not a position in ROCKS (numbers count from 1, the first entry in ROCKS), or leaves the rock type blank, which stops TOUGH3. See known limit 3. | Format: TOUGH2 guide, p. 172; for a blank rock type, EOS addenda, p. 89 |
+| T032 | ERROR | An ELEME record names a rock type that is not in ROCKS, gives a rock type number that is not a position in ROCKS (numbers count from 1, the first entry in ROCKS), or leaves the rock type blank. See known limit 3. | Format: TOUGH2 guide, p. 172; for a blank rock type, TOUGH3 change notes, p. 163 and EOS addenda, p. 89 |
 | T033 | ERROR | An INCON record in a deck without START names an element that is in neither ELEME nor the `--mesh` file. Reported once per name. When neither `--eos` nor MULTI gives the number of primary variables, an INCON name that reads as a number can go unchecked, and T036 says so (known limit 6). | Format: TOUGH2 guide, pp. 21 and 162 |
 | T034 | ERROR | An ELEME record's NSEQ and NADD take its code numbers past 99. | Format: TOUGH2 guide, p. 172 |
 | T035 | WARNING | A record with NSEQ above zero has a name that is not three characters and a two-digit code number, or its code numbers go below 0, or, outside ELEME, past 99. The tool checks the record's own name and, if the name has a code number, the names it stands for up to code number 99, or down to 0; it does not check the others. A CONNE record's two names are stepped each by itself, so where one stops, the other's names are still checked. | Judgment call |
-| T036 | INFO | The deck has INCON records, and neither `--eos` (see T043 and T044) nor a MULTI block gives the number of primary variables, so INCON's records were told apart by whether their first field reads as a number. An INCON name that reads as a number, such as `12345`, is then taken for primary variables, and T030 and T033 do not check it. Reported once. See known limit 6. | Judgment call |
+| T036 | INFO | The deck has INCON records, and neither `--eos` (see T043 and T044) nor a MULTI block gives the number of primary variables, so INCON's records were told apart by whether their first field reads as a number. An INCON name that reads as a number, such as `12345`, is then taken for primary variables, and T030 and T033 do not check it. T037 skips positional comparison. Reported once. See known limit 6. | Judgment call |
+| T037 | ERROR | Without START, inline INCON must list each element in grid order. Reports the first mismatch after expansion. Unknown names already fail T033. | TOUGH3 guide, pp. 45–46, 55 |
+| T038 | INFO | Grid order cannot be established, for example with repeated element names or unsupported name generation. The message states why. | Scope limit |
 | T040 | WARNING | No `--eos` was given, so T041, T043 and T044 did not run. | Judgment call |
 | T041 | ERROR | The `--eos` name is not one of the modules on LBNL's TOUGH3 page: EOS1, EOS2, EOS3, EOS4, EOS5, EOS7, EOS7R, EOS7C, EOS7CA, EOS8, EOS9, EWASG, ECO2N, ECO2M and TMVOC, or EOS7C-ECBM, T2Well-ECO2N and EOS9nT, which the page names as licensed separately. ECO2N_V2, a module name in toughio 1.15.1's table, is accepted too. | Format: TOUGH3 page; toughio's table |
 | T042 | WARNING | Opt-in, only with `--profile geothermal`: the `--eos` name is not EOS1, EOS2 or EWASG. | Judgment call |
@@ -183,19 +198,25 @@ What the guides say for T012, T020, T032, T033 and T034:
   reservoir domains as specified in block ROCKS", and "If the first three characters are
   blanks and the last two characters are numbers then they indicate the sequence number of the
   domain as entered in ROCKS" (TOUGH2 guide, p. 172; see How it reads a deck). For a blank rock
-  type the guides differ, and T032 follows TOUGH3: "If no material information is provided, an
-  error message will be printed out (see Figure 3), and the simulation will stop running" (EOS
-  addenda, p. 89). Figure 3 shows the message
-  `Material '    0' not found in TOUGH input file, block ROCKS.1!`. TOUGH2 v2.0 did otherwise:
-  "If both MA1 and MA2 are left blank the element is by default assigned to the first domain in
-  block ROCKS" (p. 172). A TOUGH2 deck that relied on that default needs its rock types filled
-  in for TOUGH3.
-- **T033.** With START, INCON "can be incomplete, with elements in arbitrary order" (p. 19);
-  without it, "INCON must contain information for all elements, in exactly the same order as
-  they are listed in block ELEME" (p. 21), and "there must be a one-to-one correspondence
-  between the data in blocks ELEME and INCON" (p. 162). An INCON record for an element that is
-  not in the grid breaks that correspondence. T033 checks only the names, not that every
-  element is there in order.
+  type the [TOUGH3 ELEME description, p. 72](https://tough.lbl.gov/assets/files/Tough3/TOUGH3_Users_Guide_v2.pdf#page=79)
+  still gives a first-domain default. Its [change notes, p. 163](https://tough.lbl.gov/assets/files/Tough3/TOUGH3_Users_Guide_v2.pdf#page=170)
+  require an explicit material. The [EOS addenda, p. 89](https://tough.lbl.gov/assets/files/Tough3/TOUGH3_EOS.pdf#page=90)
+  also describe a stop. T032 follows the stricter rule. No simulator version was run here.
+- **T021, T033 and T037.** START must precede INCON. Without START, T033 checks
+  membership and T037 compares the expanded list in order, including zero-volume
+  elements. The first discrepancy carries the INCON.1 source line when available.
+  A missing tail has no such line. A late START gets its own error. With START,
+  unknown names still trigger T030.
+- **Scope of the order check.** Only an inline INCON block and a single readable
+  grid (inline or `--mesh`) are compared. An explicit empty block cannot cover
+  a nonempty grid without START. A deck with no inline INCON may rely on external
+  data, so T037 does not run. T031 flags an unavailable external grid and T036
+  flags uncertain record boundaries. T038 covers ambiguous grids, incomplete
+  expansions, MESHM, and unsupported MOMOP name settings. This tool handles the
+  five-character convention, compares numeric suffixes as I2 and otherwise uses
+  exact spelling. Automatic name generation and wider names need manual review
+  ([TOUGH3 guide, §8.3](https://tough.lbl.gov/assets/files/Tough3/TOUGH3_Users_Guide_v2.pdf#page=95)).
+  The same parsing limitations apply to all name-based checks.
 - **T034.** For ELEME, "the maximum permissible code number NE + NSEQ *NADD is ≤ 99" (p. 172).
 
 The judgment calls:
@@ -233,7 +254,7 @@ The judgment calls:
   it, the guide gives no other way to tell where one element's records end, so the tool takes
   them to run until a record whose first field is not a number, and says that a name may have
   been missed.
-- **T031, T036, T040 and T044** report a check that did not run, or did not run in full, not a
+- **T031, T036, T038, T040 and T044** report a check that did not run, or did not run in full, not a
   fault in the deck.
 - **T042** carries a geothermal assumption: it treats EOS1, EOS2 and EWASG as the expected
   modules. TOUGH3 is also used for CO2 storage, vadose-zone and waste studies, where other
@@ -332,6 +353,9 @@ release.
 The TOUGH3 facts behind the checks come from these documents, all published by Lawrence
 Berkeley National Laboratory. Page numbers are the printed ones.
 
+- [**TOUGH3 User’s Guide**](https://tough.lbl.gov/assets/files/Tough3/TOUGH3_Users_Guide_v2.pdf),
+  LBNL-2001093, updated PDF. Block order and assignment on pp. 45–46 and 55,
+  ELEME on p. 72, name conventions in §8.3, material change on p. 163.
 - **TOUGH3 page**: <https://tough.lbl.gov/software/tough3/>, the table under
   "Equation-of-State Modules", and the sentence after it that names EOS7C-ECBM, T2Well-ECO2N
   and EOS9nT as licensed separately. T041's list.
@@ -348,7 +372,7 @@ Berkeley National Laboratory. Page numbers are the printed ones.
   the TOUGH3 page. Summary tables: EOS1 p. 3, EOS2 p. 26, EOS3 p. 34, EOS4 p. 48, EOS5 p. 61
   (its table is titled "Summary of EOS3"), EOS7 p. 69, EOS7R p. 80, EOS8 p. 99, EOS9 p. 109,
   EWASG p. 127. NKIN for EOS7R: Table 9, p. 80. Temperature in runs with NEQ = NK: p. 33. A
-  blank rock type stops TOUGH3: p. 89 and its Figure 3.
+  blank rock type example in p. 89 and its Figure 3.
 - **ECO2N guide**: K. Pruess, *ECO2N: A TOUGH2 Fluid Property Module for Mixtures of Water,
   NaCl, and CO2*, LBNL-57952, 2005. Table 1, p. 6.
 - **ECO2M guide**: K. Pruess, *ECO2M: A TOUGH2 Fluid Property Module for Mixtures of Water,
@@ -356,16 +380,13 @@ Berkeley National Laboratory. Page numbers are the printed ones.
   and Gaseous CO2*, LBNL-4590E, 2011, updated 2013. Default parameters: p. 6. Primary
   variables: Table 2, p. 7.
 
-The TOUGH3 User's Guide (LBNL-2001093) could not be downloaded when these sources were
-collected in December 2026, so the record formats cited from the TOUGH2 guide were not checked
-against it.
-
 ## Examples
 
-`examples/` holds one deck that passes every check and five decks with mistakes, each in its
+`examples/` holds two passing decks and six decks with mistakes, each in its
 own folder as `INFILE`; `external-mesh/` also has a `MESH` file. They are short on purpose and
 have not been run in TOUGH3.
 
+- `ordered/` and `swapped/` show the same two temperatures in the right and wrong order.
 - `valid/`: a two-cell soil column for EOS3 (water and air), with one rock type, a water source
   in cell A11 1 and initial conditions for both cells.
 - `missing-terminator/`: the same deck without its ENDCY record.
@@ -386,6 +407,8 @@ fails if the exit status or the findings differ from what this file says.
 | `tough-preflight validate examples/valid/INFILE` | 0 | T040 |
 | `tough-preflight validate examples/valid/INFILE --eos EOS3 --profile geothermal` | 0 | T042 |
 | `tough-preflight validate examples/missing-terminator/INFILE --eos EOS3` | 1 | T012 |
+| `tough-preflight validate examples/swapped/INFILE --eos EOS3` | 1 | T037 |
+| `tough-preflight validate examples/ordered/INFILE --eos EOS3` | 0 | none |
 | `tough-preflight validate examples/conne-before-eleme/INFILE --eos EOS3` | 1 | T020 |
 | `tough-preflight validate examples/dangling-references/INFILE --eos EOS3` | 1 | T030, T030, T032 |
 | `tough-preflight validate examples/incon-count/INFILE --eos EOS3` | 1 | T043 |
@@ -437,6 +460,8 @@ removed. None of them is copied from the TOUGH3 distribution.
 Written with AI coding agents working under the author's rules, and reviewed by a second model.
 
 ## License
+
+TOUGH3 is developed by Lawrence Berkeley National Laboratory. This independent project has no LBNL affiliation or endorsement.
 
 BSD 3-Clause; see [LICENSE](LICENSE). tough-preflight is an independent project, not affiliated
 with the developers of TOUGH3 or toughio.

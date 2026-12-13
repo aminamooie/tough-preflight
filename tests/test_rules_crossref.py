@@ -104,8 +104,8 @@ def test_blank_rock_type_is_an_error(make_deck):
     d = make_deck(elements=[Element("AAA01", "POMED"), Element("AAA02", None)])
     [f] = check_crossref(d)
     assert (f.code, f.severity, f.location) == ("T032", Severity.ERROR, "AAA02")
-    assert "blank rock type, which stops TOUGH3" in f.message
-    assert "TOUGH2 v2.0 gave it the first ROCKS entry" in f.message
+    assert "blank rock type. Specify a material" in f.message
+    assert "TOUGH3 change notes, p. 163 and EOS addenda, p. 89" in f.message
 
 
 def test_unresolved_external_mesh_warns(make_deck):
