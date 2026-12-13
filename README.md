@@ -4,7 +4,10 @@
 decks using [toughio](https://github.com/keurfonluu/toughio). It runs offline and needs
 no simulator license. Use it locally or in a batch submission script.
 
-![Two cells, two temperatures. Without START, reversing the records associates the first cell with 80 °C instead of 15 °C. T037 reports the swap at line 24.](docs/assignment.svg)
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assignment-small.svg">
+  <img src="docs/assignment.svg" alt="Two cells, two temperatures. Without START, reversing the records associates the first cell with 80 °C instead of 15 °C. T037 reports the swap at line 24.">
+</picture>
 
 Both names exist. Both records parse. **Their order is wrong.** Without `START`, TOUGH3
 assigns initial conditions by position ([User’s Guide, pp. 45–46](https://tough.lbl.gov/assets/files/Tough3/TOUGH3_Users_Guide_v2.pdf#page=53)).

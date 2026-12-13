@@ -156,3 +156,13 @@ def test_uncertain_or_wide_element_sequence_is_marked(make_deck, names):
     )
     [f] = validate(deck).findings
     assert f.code == "T038"
+
+
+def test_narrow_figure_matches_both_decks():
+    source = (EXAMPLES.parent / "docs/assignment-small.svg").read_text()
+    for i, y in enumerate([106, 151]):
+        for x, deck in [(145, BAD), (263, GOOD)]:
+            records = deck.split("INCON----", 1)[1].splitlines()
+            temperature = int(float(records[2 + i * 2].split()[-1]))
+            assert f'<text x="{x}" y="{y}">{temperature} °C</text>' in source
+    assert "T037" in source and "line 24" in source
