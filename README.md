@@ -1,8 +1,12 @@
 # tough-preflight
 
-**Catch an input error before a reservoir simulation.** This Python CLI checks TOUGH3
-decks using [toughio](https://github.com/keurfonluu/toughio). It runs offline and needs
-no simulator license. Use it locally or in a batch submission script.
+**Check a reservoir model before submitting it for simulation.** TOUGH3 models
+fluid flow and heat transport underground. One misplaced input record can give
+a grid cell its neighbor’s temperature even when both cell names are valid.
+
+This Python command-line tool checks the input files with [toughio](https://github.com/keurfonluu/toughio)
+and points you to the lines that need attention. It runs offline, on its own
+or in a batch script, without a TOUGH3 installation or license.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/assignment-small.svg">
