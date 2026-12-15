@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="501" viewBox="0 0 880 501" role="img" aria-labelledby="title desc">
+<title id="title">What tough-preflight checks</title>
+<desc id="desc">19 checks in 5 groups. Structure: T010, T011, T012. Order: T020, T021, T037, T038. Cross-references: T030, T031, T032, T033, T036. Name sequences: T034, T035. EOS module: T040, T041, T042, T043, T044. 9 are errors, 7 warnings and 3 notes; only an error makes the command exit 1. T042 runs only with --profile geothermal.</desc>
+<rect x="0.5" y="0.5" width="879" height="500" rx="12" fill="#191919" stroke="#303030"/>
+<g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<text x="28" y="40" font-size="20" font-weight="650" fill="#efefef">What tough-preflight checks</text>
+<text x="28" y="63" font-size="14" fill="#9c9c9c">19 checks in 5 groups, in the order the code runs them. They read the input files and never run TOUGH3.</text>
+</g>
+<g stroke="#303030">
+<path d="M28 85H852"/>
+<path d="M28 149H852"/>
+<path d="M28 213H852"/>
+<path d="M28 277H852"/>
+<path d="M28 341H852"/>
+<path d="M28 405H852"/>
+</g>
+<g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#efefef">
+<text x="28" y="111">Structure</text>
+<text x="28" y="175">Order</text>
+<text x="28" y="239">Cross-references</text>
+<text x="28" y="303">Name sequences</text>
+<text x="28" y="367">EOS module</text>
+</g>
+<g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#9c9c9c">
+<text x="28" y="131">The title line, a ROCKS block, and an ENDCY or ENDFI at the end</text>
+<text x="28" y="195">Block order, and the order of INCON entries against the grid</text>
+<text x="28" y="259">Every named cell is in the grid; every rock type is in ROCKS</text>
+<text x="28" y="323">Records that stand for several cells (NSEQ) expand to valid names</text>
+<text x="28" y="387">--eos names a known module; INCON has enough records for it</text>
+</g>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="600" fill="#efefef">
+<rect x="653.9" y="104.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><path d="M665.4 110.4L672.6 122.9H658.2Z" fill="#fbb315" stroke="#fbb315" stroke-width="1.4" stroke-linejoin="round"/><path d="M665.4 114.6v3.6" stroke="#0b0b0b" stroke-width="1.6" stroke-linecap="round"/><circle cx="665.4" cy="120.7" r="0.95" fill="#0b0b0b"/><text x="676.4" y="121.5">T010</text>
+<rect x="722.1" y="104.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><path d="M733.6 110.4L740.8 122.9H726.4Z" fill="#fbb315" stroke="#fbb315" stroke-width="1.4" stroke-linejoin="round"/><path d="M733.6 114.6v3.6" stroke="#0b0b0b" stroke-width="1.6" stroke-linecap="round"/><circle cx="733.6" cy="120.7" r="0.95" fill="#0b0b0b"/><text x="744.6" y="121.5">T011</text>
+<rect x="790.3" y="104.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><circle cx="801.8" cy="117" r="6.5" fill="#dc3c3d"/><path d="M799.4 114.6l4.8 4.8m0-4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/><text x="812.8" y="121.5">T012</text>
+<rect x="585.7" y="168.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><circle cx="597.2" cy="181" r="6.5" fill="#dc3c3d"/><path d="M594.8 178.6l4.8 4.8m0-4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/><text x="608.2" y="185.5">T020</text>
+<rect x="653.9" y="168.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><circle cx="665.4" cy="181" r="6.5" fill="#dc3c3d"/><path d="M663 178.6l4.8 4.8m0-4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/><text x="676.4" y="185.5">T021</text>
+<rect x="722.1" y="168.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><circle cx="733.6" cy="181" r="6.5" fill="#dc3c3d"/><path d="M731.2 178.6l4.8 4.8m0-4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/><text x="744.6" y="185.5">T037</text>
+<rect x="790.3" y="168.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><circle cx="801.8" cy="181" r="5.9" fill="none" stroke="#9c9c9c" stroke-width="1.3"/><path d="M801.8 180.6v3.4" stroke="#9c9c9c" stroke-width="1.5" stroke-linecap="round"/><circle cx="801.8" cy="178.1" r="0.95" fill="#9c9c9c"/><text x="812.8" y="185.5">T038</text>
+<rect x="517.5" y="232.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><path d="M529 238.4L536.2 250.9H521.8Z" fill="#fbb315" stroke="#fbb315" stroke-width="1.4" stroke-linejoin="round"/><path d="M529 242.6v3.6" stroke="#0b0b0b" stroke-width="1.6" stroke-linecap="round"/><circle cx="529" cy="248.7" r="0.95" fill="#0b0b0b"/><text x="540" y="249.5">T030</text>
+<rect x="585.7" y="232.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><path d="M597.2 238.4L604.4 250.9H590Z" fill="#fbb315" stroke="#fbb315" stroke-width="1.4" stroke-linejoin="round"/><path d="M597.2 242.6v3.6" stroke="#0b0b0b" stroke-width="1.6" stroke-linecap="round"/><circle cx="597.2" cy="248.7" r="0.95" fill="#0b0b0b"/><text x="608.2" y="249.5">T031</text>
+<rect x="653.9" y="232.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><circle cx="665.4" cy="245" r="6.5" fill="#dc3c3d"/><path d="M663 242.6l4.8 4.8m0-4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/><text x="676.4" y="249.5">T032</text>
+<rect x="722.1" y="232.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><circle cx="733.6" cy="245" r="6.5" fill="#dc3c3d"/><path d="M731.2 242.6l4.8 4.8m0-4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/><text x="744.6" y="249.5">T033</text>
+<rect x="790.3" y="232.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><circle cx="801.8" cy="245" r="5.9" fill="none" stroke="#9c9c9c" stroke-width="1.3"/><path d="M801.8 244.6v3.4" stroke="#9c9c9c" stroke-width="1.5" stroke-linecap="round"/><circle cx="801.8" cy="242.1" r="0.95" fill="#9c9c9c"/><text x="812.8" y="249.5">T036</text>
+<rect x="722.1" y="296.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><circle cx="733.6" cy="309" r="6.5" fill="#dc3c3d"/><path d="M731.2 306.6l4.8 4.8m0-4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/><text x="744.6" y="313.5">T034</text>
+<rect x="790.3" y="296.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><path d="M801.8 302.4L809 314.9H794.6Z" fill="#fbb315" stroke="#fbb315" stroke-width="1.4" stroke-linejoin="round"/><path d="M801.8 306.6v3.6" stroke="#0b0b0b" stroke-width="1.6" stroke-linecap="round"/><circle cx="801.8" cy="312.7" r="0.95" fill="#0b0b0b"/><text x="812.8" y="313.5">T035</text>
+<rect x="509.7" y="360.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><path d="M521.2 366.4L528.4 378.9H514Z" fill="#fbb315" stroke="#fbb315" stroke-width="1.4" stroke-linejoin="round"/><path d="M521.2 370.6v3.6" stroke="#0b0b0b" stroke-width="1.6" stroke-linecap="round"/><circle cx="521.2" cy="376.7" r="0.95" fill="#0b0b0b"/><text x="532.2" y="377.5">T040</text>
+<rect x="577.9" y="360.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><circle cx="589.4" cy="373" r="6.5" fill="#dc3c3d"/><path d="M587 370.6l4.8 4.8m0-4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/><text x="600.4" y="377.5">T041</text>
+<rect x="646.1" y="360.5" width="69" height="25" rx="6" fill="none" stroke="#303030"/><path d="M657.6 366.4L664.8 378.9H650.4Z" fill="#fbb315" stroke="#fbb315" stroke-width="1.4" stroke-linejoin="round"/><path d="M657.6 370.6v3.6" stroke="#0b0b0b" stroke-width="1.6" stroke-linecap="round"/><circle cx="657.6" cy="376.7" r="0.95" fill="#0b0b0b"/><text x="668.6" y="377.5">T042*</text>
+<rect x="722.1" y="360.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><circle cx="733.6" cy="373" r="6.5" fill="#dc3c3d"/><path d="M731.2 370.6l4.8 4.8m0-4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/><text x="744.6" y="377.5">T043</text>
+<rect x="790.3" y="360.5" width="61.2" height="25" rx="6" fill="none" stroke="#303030"/><circle cx="801.8" cy="373" r="5.9" fill="none" stroke="#9c9c9c" stroke-width="1.3"/><path d="M801.8 372.6v3.4" stroke="#9c9c9c" stroke-width="1.5" stroke-linecap="round"/><circle cx="801.8" cy="370.1" r="0.95" fill="#9c9c9c"/><text x="812.8" y="377.5">T044</text>
+</g>
+<g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#efefef">
+<circle cx="35" cy="428.5" r="6.5" fill="#dc3c3d"/><path d="M32.6 426.1l4.8 4.8m0-4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/><text x="47" y="433">error, exit status 1 (9)</text>
+<path d="M216.4 421.9L223.6 434.4H209.2Z" fill="#fbb315" stroke="#fbb315" stroke-width="1.4" stroke-linejoin="round"/><path d="M216.4 426.1v3.6" stroke="#0b0b0b" stroke-width="1.6" stroke-linecap="round"/><circle cx="216.4" cy="432.2" r="0.95" fill="#0b0b0b"/><text x="228.4" y="433">warning (7)</text>
+<circle cx="332.2" cy="428.5" r="5.9" fill="none" stroke="#9c9c9c" stroke-width="1.3"/><path d="M332.2 428.1v3.4" stroke="#9c9c9c" stroke-width="1.5" stroke-linecap="round"/><circle cx="332.2" cy="425.6" r="0.95" fill="#9c9c9c"/><text x="344.2" y="433">note: a check could not run in full (3)</text>
+<text x="28" y="455">* T042 runs only with --profile geothermal</text>
+</g>
+<g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#9c9c9c">
+<text x="28" y="479">ELEME grid cells · CONNE connections · GENER sources and sinks · INCON initial conditions · ROCKS rock types</text>
+</g>
+</svg>

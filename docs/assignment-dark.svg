@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="298" viewBox="0 0 880 298" role="img" aria-labelledby="title desc">
+<title id="title">Two valid entries in the wrong order</title>
+<desc id="desc">The grid lists A11 1, then A11 2. Without START, INCON must follow grid order. examples/swapped/INFILE lists A11 2 at 80 °C first, so tough-preflight reports T037 at line 24. examples/ordered/INFILE lists the same two entries in grid order and has no findings.</desc>
+<rect x="0.5" y="0.5" width="879" height="297" rx="12" fill="#191919" stroke="#303030"/>
+<g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#efefef">
+<text x="28" y="38" font-size="18" font-weight="650">Two valid entries in the wrong order</text>
+<text x="28" y="61" font-size="13.5" fill="#9c9c9c">Without START, INCON must list the cells in grid order. Both decks hold the same two entries.</text>
+<text x="28" y="256" font-size="14">tough-preflight reports T037 at line 24: the first entry that is out of grid order.</text>
+<text x="28" y="278" font-size="13.5" fill="#9c9c9c">Moving each whole entry, the name with its values, gives the corrected deck, which has no findings.</text>
+</g>
+<g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#9c9c9c">
+<text x="28" y="98">Position</text>
+<text x="120" y="98">Grid (ELEME)</text>
+<circle cx="317" cy="93.5" r="6.5" fill="#dc3c3d"/><path d="M314.6 91.1l4.8 4.8m0-4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/><text x="330" y="98">Swapped: examples/swapped</text>
+<circle cx="603" cy="93.5" r="6.5" fill="#0aac23"/><path d="M600 93.7l2 2.1 4-4.4" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><text x="616" y="98">Corrected: examples/ordered</text>
+</g>
+<rect x="120.5" y="112.5" width="167" height="47" rx="8" fill="none" stroke="#303030"/>
+<rect x="310.75" y="112.75" width="260.5" height="46.5" rx="8" fill="#dc3c3d" fill-opacity="0.12" stroke="#dc3c3d" stroke-width="1.5"/>
+<rect x="596.5" y="112.5" width="255" height="47" rx="8" fill="none" stroke="#303030"/>
+<rect x="120.5" y="172.5" width="167" height="47" rx="8" fill="none" stroke="#303030"/>
+<rect x="310.75" y="172.75" width="260.5" height="46.5" rx="8" fill="#dc3c3d" fill-opacity="0.12" stroke="#dc3c3d" stroke-width="1.5"/>
+<rect x="596.5" y="172.5" width="255" height="47" rx="8" fill="none" stroke="#303030"/>
+<g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#9c9c9c">
+<text x="66" y="142" text-anchor="middle" font-size="16">1</text>
+<text x="556" y="142" text-anchor="end">line 24</text>
+<text x="836" y="142" text-anchor="end">line 24</text>
+<text x="66" y="202" text-anchor="middle" font-size="16">2</text>
+<text x="556" y="202" text-anchor="end">line 26</text>
+<text x="836" y="202" text-anchor="end">line 26</text>
+</g>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="19" font-weight="600" fill="#efefef">
+<text x="138" y="143">A11 1</text>
+<text x="328" y="143">A11 2</text>
+<text x="614" y="143">A11 1</text>
+<text x="138" y="203">A11 2</text>
+<text x="328" y="203">A11 1</text>
+<text x="614" y="203">A11 2</text>
+</g>
+<g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="650" fill="#efefef">
+<text x="446" y="143">80 °C</text>
+<text x="732" y="143">15 °C</text>
+<text x="446" y="203">15 °C</text>
+<text x="732" y="203">80 °C</text>
+</g>
+</svg>

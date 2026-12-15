@@ -1,28 +1,67 @@
 # tough-preflight
 
-**Check a reservoir model before submitting it for simulation.** TOUGH3 models
-fluid flow and heat transport underground. One misplaced input record can give
-a grid cell its neighbor’s temperature even when both cell names are valid.
-
-This Python command-line tool checks the input files with [toughio](https://github.com/keurfonluu/toughio)
-and points you to the lines that need attention. It runs offline, on its own
-or in a batch script, without a TOUGH3 installation or license.
+A Python command-line checker for the input files of TOUGH3, a simulator of underground fluid
+flow and heat. It is for people who set up TOUGH simulations for geothermal energy, CO₂ storage
+or nuclear-waste work.
 
 <picture>
-  <source media="(max-width: 600px)" srcset="docs/assignment-small.svg">
-  <img src="docs/assignment.svg" alt="Two cells, two temperatures. Without START, reversing the records associates the first cell with 80 °C instead of 15 °C. T037 reports the swap at line 24.">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/checks-small-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/checks-small.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/checks-dark.svg">
+  <img src="docs/checks.svg" alt="tough-preflight has 19 checks in five groups: structure, order, cross-references, name sequences and the EOS module. Nine are errors, which make the command exit 1; seven are warnings and three are notes. One warning, T042, runs only with --profile geothermal.">
 </picture>
 
-Both names exist. Both records parse. **Their order is wrong.** Without `START`, TOUGH3
-assigns initial conditions by position ([User’s Guide, pp. 45–46](https://tough.lbl.gov/assets/files/Tough3/TOUGH3_Users_Guide_v2.pdf#page=53)).
-Compare the [swapped deck](examples/swapped/INFILE#L23-L27) with the [corrected deck](examples/ordered/INFILE#L23-L27).
-The temperatures illustrate the documented mapping. This tool checks structure and never runs TOUGH3.
+## Why it exists
 
-[Quick start](#quick-start) · [Use in CI](#use-in-ci) · [All checks](#checks) · [Examples](#examples) · [Sources](#sources)
+Input files should be checked against the simulator's documented rules before the run starts.
+TOUGH3, from Lawrence Berkeley National Laboratory, reads fixed-format text, with each value in
+set columns and some blocks in a set order, so a misplaced record is easy to miss. This tool
+grew out of my industry work on AI agents that check reservoir-simulation inputs, rebuilt here
+for TOUGH from its public documentation.
+
+## What you can do with it
+
+- **Check** an input file before a run, offline, without TOUGH3 or its license.
+- **Stop** a batch job on a bad file: exit status 1 means errors, 2 an unreadable file and, with
+  `--fail-on-skipped-order`, 3 an order check that could not run.
+- **Find** the first INCON entry (initial conditions) out of grid order, with its line number
+  (check T037). When [toughio](https://github.com/keurfonluu/toughio), the parser underneath,
+  cannot parse a line, the error names that line too; other findings give no line number.
+
+## What's new
+
+INCON can hold two valid entries in the wrong order. Without a START record, the TOUGH2 user's
+guide (version 2.0, 1999) says "INCON must contain information for all elements, in exactly the
+same order as they are listed in block ELEME" (p. 21). tough-preflight checks that order and
+reports the first entry out of place.
+
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assignment-small-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/assignment-small.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assignment-dark.svg">
+  <img src="docs/assignment.svg" alt="In examples/swapped/INFILE the grid lists A11 1 then A11 2, but INCON lists A11 2 at 80 °C first and A11 1 at 15 °C second, so tough-preflight reports T037 at line 24. examples/ordered/INFILE holds the same two entries in grid order and has no findings.">
+</picture>
+
+The fix moves each whole entry, as in the [corrected example](examples/ordered/INFILE#L23-L27).
+Changing only the names would pass the check but leave the temperatures in the wrong places.
+What TOUGH3 does with the [swapped example](examples/swapped/INFILE#L23-L27) was not tested.
+
+In several places where toughio 1.15.1 alone reads a file differently from the TOUGH2 guide,
+such as a title that starts with START, the tool follows the guide
+([How it reads a deck](#how-it-reads-a-deck)).
+
+## What we found
+
+- **On its eight example decks**, two that pass and six with deliberate mistakes, all 11 commands
+  in the [Examples](#examples) table and the four under [Use in CI](#use-in-ci) give the exit
+  statuses and findings listed. The tests run each one
+  ([test_examples.py](tests/test_examples.py), [test_batch_order.py](tests/test_batch_order.py)).
+- **Not tested:** no deck comes from the TOUGH3 distribution or was run in TOUGH3, and there
+  are no results on real project files, so there is no detection rate.
 
 ## Quick start
 
-You need Python 3.11 or newer and a clone of this repository. From the root of the clone:
+You need Python 3.11 or newer and a clone of this repository. From its root:
 
 ```sh
 python3 -m venv .venv
@@ -31,9 +70,9 @@ pip install .
 tough-preflight validate examples/swapped/INFILE --eos EOS3
 ```
 
-On Windows, the first two lines are `py -m venv .venv` and `.venv\Scripts\activate`.
-
-Expected output, exit code **1** (error)
+Installing needs the network, or a pip cache, once; the check runs offline. On Windows, the
+first two lines are `py -m venv .venv` and `.venv\Scripts\activate`. The check prints this and
+exits 1:
 
 ```text
 ERROR T037: Without START, INCON must follow grid order. At position 1 (line 24), expected 'A11 1', found 'A11 2'.
@@ -41,14 +80,27 @@ ERROR T037: Without START, INCON must follow grid order. At position 1 (line 24)
 1 finding(s): 1 error(s), 0 warning(s)
 ```
 
-Move the two **complete** entries, each name with its primary variables. Changing only
-the names leaves the temperatures in the wrong places. The [fixed deck](examples/ordered/INFILE)
-returns **0** with no findings. If `START` precedes `INCON`, a subset in a different order
-is permitted. The checker never rewrites those values.
+## Limits
 
-`pip install .` installs toughio 1.15.x: `pyproject.toml` pins `toughio>=1.15,<1.16`, because
-the checks rely on how toughio 1.15 reads a deck, and some tests import its internals. The
-tests were run with toughio 1.15.1; newer toughio releases have not been tested.
+- **No value or unit checks.** It checks structure, order, names and record counts, so a file
+  with no findings can still fail in TOUGH3.
+- **Rules from the TOUGH2 guide.** Six of the seven format rules, and the rules for reading the
+  file, cite the TOUGH2 user's guide (version 2.0, 1999), written for TOUGH3's predecessor; not
+  all were re-checked against the TOUGH3 guide.
+- **Tied to toughio 1.15.** The checks rely on how toughio 1.15 reads a deck, and the tool swaps
+  four objects in a private toughio module while reading; newer releases were not tested. A
+  line toughio cannot parse stops the check ([known limit 5](#known-limits)).
+
+## Go deeper
+
+- [Checks](#checks): all 19 checks and the basis of each.
+- [How it reads a deck](#how-it-reads-a-deck), [Usage](#usage), [Known limits](#known-limits)
+  and [Sources](#sources).
+- [scripts/make_figures.py](scripts/make_figures.py) draws both figures.
+
+## Full documentation
+
+The rest of this page is the full reference.
 
 ## Use in CI
 
