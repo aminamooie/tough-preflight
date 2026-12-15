@@ -31,9 +31,9 @@ for TOUGH from its public documentation.
 ## What's new
 
 INCON can hold two valid entries in the wrong order. Without a START record, the TOUGH2 user's
-guide (version 2.0, 1999) says "INCON must contain information for all elements, in exactly the
-same order as they are listed in block ELEME" (p. 21). tough-preflight checks that order and
-reports the first entry out of place.
+guide (version 2.0, 1999, revised 2012) says "INCON must contain information for all elements, in
+exactly the same order as they are listed in block ELEME" (p. 20). tough-preflight checks that
+order and reports the first entry out of place.
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assignment-small-dark.svg">
