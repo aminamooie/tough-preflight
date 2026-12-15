@@ -461,7 +461,7 @@ def test_an_incon_name_that_reads_as_a_number(tmp_path):
     assert found == [("T033", "error", "12345"), ("T040", "warning", None)]
 
 
-# PARAM.4 is format 4E20.14 and INDOM.2 4E20.13 (pp. 167-168), each with as many values as there are
+# PARAM.4 and INDOM.2 are both format 4E20.13 (pp. 167-168), each with as many values as there are
 # primary variables, and Fortran reads only the fields that hold them.
 
 PARAM_4 = "9.81\n\n\n\nGENER"  # PARAM.2's last field, PARAM.3, PARAM.4, a blank record

@@ -16,8 +16,8 @@ or nuclear-waste work.
 Input files should be checked against the simulator's documented rules before the run starts.
 TOUGH3, from Lawrence Berkeley National Laboratory, reads fixed-format text, with each value in
 set columns and some blocks in a set order, so a misplaced record is easy to miss. This tool
-grew out of my industry work on AI agents that check reservoir-simulation inputs, rebuilt here
-for TOUGH from its public documentation.
+grew out of my industry work on AI agents that check a reservoir model's input files before each
+run, and rebuilds that kind of check for TOUGH from its public documentation.
 
 ## What you can do with it
 
@@ -30,9 +30,10 @@ for TOUGH from its public documentation.
 
 ## What's new
 
-INCON can hold two valid entries in the wrong order. Without a START record, the TOUGH2 user's
-guide (version 2.0, 1999, revised 2012) says "INCON must contain information for all elements, in
-exactly the same order as they are listed in block ELEME" (p. 20). tough-preflight checks that
+INCON can hold two valid entries in the wrong order. Unless the file opts out with a START
+record, the TOUGH3 user's guide requires INCON to list every cell "in exactly the same order as
+they are listed in block ELEME", the grid's cell list; initial conditions "will be assigned to
+elements according to their order, not the element name" (p. 46). tough-preflight checks that
 order and reports the first entry out of place.
 
 <picture>
@@ -84,9 +85,9 @@ ERROR T037: Without START, INCON must follow grid order. At position 1 (line 24)
 
 - **No value or unit checks.** It checks structure, order, names and record counts, so a file
   with no findings can still fail in TOUGH3.
-- **Rules from the TOUGH2 guide.** Six of the seven format rules, and the rules for reading the
-  file, cite the TOUGH2 user's guide (version 2.0, 1999), written for TOUGH3's predecessor; not
-  all were re-checked against the TOUGH3 guide.
+- **Mostly from the TOUGH2 guide.** Six of the seven checks on documented format, and the way
+  the tool reads a file, cite the guide for TOUGH2, TOUGH3's predecessor; not all were re-checked
+  against the TOUGH3 guide.
 - **Tied to toughio 1.15.** The checks rely on how toughio 1.15 reads a deck, and the tool swaps
   four objects in a private toughio module while reading; newer releases were not tested. A
   line toughio cannot parse stops the check ([known limit 5](#known-limits)).
@@ -202,8 +203,8 @@ of the TOUGH2 guide):
 - INCON gives each element's primary variables in format 4E20.14, four to a record
   (pp. 168-169), and Fortran reads only as many fields as there are values. So only those
   fields must hold numbers: with three primary variables, columns 61-80 are not read, and text
-  there does not count. The same holds for the default initial conditions in PARAM.4, format
-  4E20.14, and in INDOM.2, format 4E20.13 (pp. 167-168), when `--eos` gives the number of primary
+  there does not count. The same holds for the default initial conditions in PARAM.4 and
+  INDOM.2, both format 4E20.13 (pp. 167-168), when `--eos` gives the number of primary
   variables; without it, toughio 1.15.1 reads all four fields of their records (known limit
   5). Where `--eos` does not give the number of primary variables (see T043 and T044), MULTI's
   NK + 1, or NKIN + 1, gives the number of records in INCON, and only the first field of each

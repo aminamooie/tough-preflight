@@ -208,7 +208,7 @@ def _read_toughio(
     parses, INDOM's records, but returns no values to add.
 
     With cut, n_variables is the number of primary variables that --eos gives, and PARAM.4 and
-    INDOM.2, format 4E20.14 and 4E20.13 (pp. 167-168), are read as Fortran reads them: as many
+    INDOM.2, both format 4E20.13 (pp. 167-168), are read as Fortran reads them: as many
     records as that many values take, four to a record, parsing only the fields that hold a
     value. Otherwise toughio's own reader parses all four fields of each record.
 
