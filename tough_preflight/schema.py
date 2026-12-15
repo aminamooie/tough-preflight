@@ -3,7 +3,7 @@
 Sources, all published by Lawrence Berkeley National Laboratory (page numbers are the
 printed ones):
 - TOUGH3 page: https://tough.lbl.gov/software/tough3/, the "Equation-of-State Modules" table.
-- TOUGH2 guide: TOUGH2 User's Guide, Version 2.0, LBNL-43134 (1999).
+- TOUGH2 guide: TOUGH2 User's Guide, Version 2.0, LBNL-43134 (1999, revised September 2012).
 - EOS addenda: "Some Equation of State Modules for TOUGH3" (TOUGH3_EOS.pdf, listed as the
   TOUGH3 Addenda on the TOUGH3 page).
 - ECO2N guide: LBNL-57952 (2005). ECO2M guide: LBNL-4590E (2011, updated 2013).
@@ -45,7 +45,7 @@ KNOWN_EOS = LBNL_EOS | TOUGHIO_ONLY_EOS
 
 # T043. The default number of mass components, NK, of each module whose summary table
 # lists its primary variables. INCON gives NK + 1 primary variables per element
-# (TOUGH2 guide, Eq. 4, p. 11), four to a record (format 4E20.14, p. 169). NEQ = NK, which
+# (TOUGH2 guide, Eq. 4, p. 11), four to a record (format 4E20.14, p. 168). NEQ = NK, which
 # turns the energy balance off, does not change that: the last primary variable must then be
 # temperature, and it is still given (TOUGH2 guide, pp. 15-16; EOS addenda, p. 33). A MULTI
 # block replaces the default NK, and its NKIN the number in INCON (TOUGH2 guide, p. 162).
@@ -84,7 +84,7 @@ class ToughSchema:
 
         nk and nkin are NK and NKIN from the deck's MULTI block, when it has one. NKIN is the
         "number of mass components in INCON data (default is NKIN = NK)" (TOUGH2 guide, p. 162),
-        and the initial conditions then hold NKIN + 1 primary variables (PARAM.4, p. 168). The
+        and the initial conditions then hold NKIN + 1 primary variables (PARAM.4, p. 167). The
         EOS addenda give one use: EOS7R (NK = 5) with NKIN = NK - 2 initializes "from only four
         EOS7-style variables" (Table 9, p. 80).
         """

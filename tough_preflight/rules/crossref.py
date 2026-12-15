@@ -16,7 +16,7 @@ def check_crossref(deck: Deck) -> list[Finding]:
             )
         ]
     # Names are compared by EL and the number NE, as the format reads them (A3, I2; TOUGH2
-    # guide, p. 172), so "A1101", "A11 1" and "A111 " name the same element.
+    # guide, p. 171), so "A1101", "A11 1" and "A111 " name the same element.
     defined = {name_key(e.name) for e in deck.elements}
     refs: list[tuple[str, str]] = []
     for c in deck.connections:
@@ -36,7 +36,7 @@ def check_crossref(deck: Deck) -> list[Finding]:
         seen.add(key)
         if blk == "INCON" and not deck.has_start:
             # Format: "Without START, there must be a one-to-one correspondence between the
-            # data in blocks ELEME and INCON" (TOUGH2 guide, p. 162; also p. 21).
+            # data in blocks ELEME and INCON" (TOUGH2 guide, p. 162; also p. 20).
             out.append(
                 Finding(
                     "T033",
@@ -119,8 +119,8 @@ def check_sequences(deck: Deck) -> list[Finding]:
     """T034 and T035: records with NSEQ > 0 whose names could not all be worked out.
 
     An ELEME record stands for NSEQ more elements, whose code numbers step by NADD, and "the
-    maximum permissible code number NE + NSEQ*NADD is <= 99" (TOUGH2 guide, p. 172). CONNE,
-    GENER and INCON records step their names the same way (pp. 169, 173 and 174), but the guide
+    maximum permissible code number NE + NSEQ*NADD is <= 99" (TOUGH2 guide, p. 171). CONNE,
+    GENER and INCON records step their names the same way (pp. 168 and 172-174), but the guide
     gives no limit for them, nor a rule for names that are not three characters and a two-digit
     code number.
     """
@@ -133,7 +133,7 @@ def check_sequences(deck: Deck) -> list[Finding]:
                     Severity.ERROR,
                     f"ELEME record '{s.name}' has NSEQ = {s.nseq}, which takes its "
                     f"code numbers past 99, the most the guide allows (TOUGH2 guide, "
-                    f"p. 172)",
+                    f"p. 171)",
                     location=s.name,
                 )
             )

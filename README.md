@@ -183,19 +183,19 @@ of the TOUGH2 guide):
 - CONNE, GENER and INCON may end on a record with "+++" in columns 1-3, followed by other data,
   in place of the "ordinary" blank record: "TOUGH2 will accept this type of input" (p. 176).
   Only those three blocks end that way: "A blank record closes the ROCKS data block" (p. 162),
-  and the ELEME data block (p. 173), so a record in ROCKS or ELEME that starts with +++, such
+  and the ELEME data block (p. 172), so a record in ROCKS or ELEME that starts with +++, such
   as a rock type or an element named `+++01`, is data.
 - An element's code name is EL and NE in format (A3, I2): "The first three characters are
-  arbitrary, the last two characters must be numbers" (ELEME.1, p. 172; also CONNE.1, p. 173,
-  GENER.1, p. 174, and INCON.1, p. 168). NE is read as Fortran reads an I2 field, with its
+  arbitrary, the last two characters must be numbers" (ELEME.1, p. 171; also CONNE.1, p. 172,
+  GENER.1, p. 173, and INCON.1, p. 168). NE is read as Fortran reads an I2 field, with its
   blanks skipped, so `A11 1`, `A111 ` and `A1101` all have EL `A11` and NE 1. The tool reads
   each name from its record's own columns, in the deck and in the `--mesh` file: toughio
   1.15.1 strips the blanks from a name, which would make `A111 ` a different name. A name whose
   last two characters are not a number is compared as it is written. For names longer than
   five characters, see known limit 1.
-- A record whose NSEQ field is above zero stands for NSEQ more: elements in ELEME (p. 172),
-  connections in CONNE (p. 173), sinks and sources in GENER (p. 174; not for TYPE = DELV), and
-  initial conditions in INCON (p. 169). The code number in the last two characters of each
+- A record whose NSEQ field is above zero stands for NSEQ more: elements in ELEME (p. 171),
+  connections in CONNE (p. 172), sinks and sources in GENER (p. 174; not for TYPE = DELV), and
+  initial conditions in INCON (p. 168). The code number in the last two characters of each
   element name steps by NADD, or in CONNE by NAD1 for the first name and NAD2 for the second,
   each name by itself. Every element name that a record stands for is checked, except the ones
   that T035 says were not.
@@ -203,7 +203,7 @@ of the TOUGH2 guide):
   (pp. 168-169), and Fortran reads only as many fields as there are values. So only those
   fields must hold numbers: with three primary variables, columns 61-80 are not read, and text
   there does not count. The same holds for the default initial conditions in PARAM.4, format
-  4E20.14, and in INDOM.2, format 4E20.13 (p. 168), when `--eos` gives the number of primary
+  4E20.14, and in INDOM.2, format 4E20.13 (pp. 167-168), when `--eos` gives the number of primary
   variables; without it, toughio 1.15.1 reads all four fields of their records (known limit
   5). Where `--eos` does not give the number of primary variables (see T043 and T044), MULTI's
   NK + 1, or NKIN + 1, gives the number of records in INCON, and only the first field of each
@@ -213,7 +213,7 @@ of the TOUGH2 guide):
   variables; T036 says so (known limit 6).
 - When MULTI sets NKIN, the "number of mass components in INCON data (default is NKIN = NK)"
   (p. 162), the initial conditions in PARAM, INDOM and INCON hold NKIN + 1 primary variables
-  (pp. 162 and 168). toughio 1.15.1 reads NK + 1 there, so the tool reads INCON itself and has
+  (pp. 162 and 167). toughio 1.15.1 reads NK + 1 there, so the tool reads INCON itself and has
   toughio read PARAM and INDOM with NKIN + 1.
 - A rock type in ELEME, MA1 and MA2 in columns 16-20, is "the sequence number of the domain as
   entered in ROCKS" when "the first three characters are blanks and the last two characters
@@ -248,11 +248,11 @@ what it checks (printed page numbers; the guides are listed under [Sources](#sou
 | T012 | ERROR | The deck has no ENDCY or ENDFI record. | Format: TOUGH2 guide, pp. 19, 20 and 176 |
 | T020 | ERROR | The CONNE block comes before the ELEME block. | Format: TOUGH2 guide, p. 19 |
 | T021 | ERROR | START follows INCON. | TOUGH3 guide, pp. 45–46 |
-| T030 | WARNING | A CONNE or GENER record, or an INCON record in a deck with START, names an element that is in neither ELEME nor the `--mesh` file. Reported once per name and block. | Judgment call: the TOUGH2 guide (pp. 168, 173-174) does not say what TOUGH does with such a record |
+| T030 | WARNING | A CONNE or GENER record, or an INCON record in a deck with START, names an element that is in neither ELEME nor the `--mesh` file. Reported once per name and block. | Judgment call: the TOUGH2 guide (pp. 168, 172-173) does not say what TOUGH does with such a record |
 | T031 | WARNING | The deck has no ELEME block and no `--mesh` was given, so T030, T032 and T033 did not run. | Judgment call |
 | T032 | ERROR | An ELEME record names a rock type that is not in ROCKS, gives a rock type number that is not a position in ROCKS (numbers count from 1, the first entry in ROCKS), or leaves the rock type blank. See known limit 3. | Format: TOUGH2 guide, p. 172; for a blank rock type, TOUGH3 change notes, p. 163 and EOS addenda, p. 89 |
-| T033 | ERROR | An INCON record in a deck without START names an element that is in neither ELEME nor the `--mesh` file. Reported once per name. When neither `--eos` nor MULTI gives the number of primary variables, an INCON name that reads as a number can go unchecked, and T036 says so (known limit 6). | Format: TOUGH2 guide, pp. 21 and 162 |
-| T034 | ERROR | An ELEME record's NSEQ and NADD take its code numbers past 99. | Format: TOUGH2 guide, p. 172 |
+| T033 | ERROR | An INCON record in a deck without START names an element that is in neither ELEME nor the `--mesh` file. Reported once per name. When neither `--eos` nor MULTI gives the number of primary variables, an INCON name that reads as a number can go unchecked, and T036 says so (known limit 6). | Format: TOUGH2 guide, pp. 20 and 162 |
+| T034 | ERROR | An ELEME record's NSEQ and NADD take its code numbers past 99. | Format: TOUGH2 guide, p. 171 |
 | T035 | WARNING | A record with NSEQ above zero has a name that is not three characters and a two-digit code number, or its code numbers go below 0, or, outside ELEME, past 99. The tool checks the record's own name and, if the name has a code number, the names it stands for up to code number 99, or down to 0; it does not check the others. A CONNE record's two names are stepped each by itself, so where one stops, the other's names are still checked. | Judgment call |
 | T036 | INFO | The deck has INCON records, and neither `--eos` (see T043 and T044) nor a MULTI block gives the number of primary variables, so INCON's records were told apart by whether their first field reads as a number. An INCON name that reads as a number, such as `12345`, is then taken for primary variables, and T030 and T033 do not check it. T037 skips positional comparison. Reported once. See known limit 6. | Judgment call |
 | T037 | ERROR | Without START, inline INCON must list each element in grid order. Reports the first mismatch after expansion. Unknown names already fail T033. | TOUGH3 guide, pp. 45–46, 55 |
@@ -295,7 +295,7 @@ What the guides say for T012, T020, T032, T033 and T034:
   exact spelling. Automatic name generation and wider names need manual review
   ([TOUGH3 guide, §8.3](https://tough.lbl.gov/assets/files/Tough3/TOUGH3_Users_Guide_v2.pdf#page=95)).
   The same parsing limitations apply to all name-based checks.
-- **T034.** For ELEME, "the maximum permissible code number NE + NSEQ *NADD is ≤ 99" (p. 172).
+- **T034.** For ELEME, "the maximum permissible code number NE + NSEQ *NADD is ≤ 99" (p. 171).
 
 The judgment calls:
 
@@ -310,20 +310,20 @@ The judgment calls:
   ENDFI skips the flow simulation (p. 20). A deck with elements and no ROCKS also gets one T032,
   an error, for each element.
 - **T030.** The guide describes each of these fields as an element's code name: "code name of
-  the first element" in CONNE (p. 173), "code name of the element containing the sink/source"
-  in GENER (p. 174), "code name of element" in INCON (p. 168). It does not say what TOUGH does
+  the first element" in CONNE (p. 172), "code name of the element containing the sink/source"
+  in GENER (p. 173), "code name of element" in INCON (p. 168). It does not say what TOUGH does
   with a name that is not in the grid: whether it stops, or skips the record and runs. If TOUGH
   skips it, the run goes ahead without that connection, sink or source, or initial condition,
   so the tool warns. INCON records in a deck without START are T033, where the format decides.
   Names are compared by their first three characters and the number in the last two, as the
-  format (A3, I2) reads them (p. 172), so `A1101`, `A11 1` and `A111 ` are the same element;
+  format (A3, I2) reads them (p. 171), so `A1101`, `A11 1` and `A111 ` are the same element;
   the guide does not say how TOUGH compares names.
-- **T035.** The guide limits code numbers to 99 for ELEME only (p. 172), and gives no rule for
+- **T035.** The guide limits code numbers to 99 for ELEME only (p. 171), and gives no rule for
   stepping a name that is not three characters and a two-digit code number, such as the longer
   names toughio reads. Such a record draws a warning. The tool checks the names it can work
   out: the record's own, and, when its name has a code number, those whose code numbers stay
   within 0 to 99, so a sequence that runs past 99 is checked up to 99. It does not check the
-  rest. In CONNE, NAD1 steps the first element's code number and NAD2 the second's (p. 173),
+  rest. In CONNE, NAD1 steps the first element's code number and NAD2 the second's (pp. 172-173),
   so each of the two names is stepped by itself: when the first runs past 99, the second's
   names are still checked, all of them if they stay within 0 to 99. A blank NADD is read as
   zero, as Fortran reads a blank field, so the record's names repeat.
@@ -345,8 +345,8 @@ records, and T044 says so.
 
 How T043 counts: each element in INCON has an INCON.1 record, then its primary variables in
 format 4E20.14, four to a record (TOUGH2 guide, pp. 168-169); "When more than four primary
-variables are used more than one line (record) must be provided" (p. 168). There are NK + 1 of
-them (Eq. 4, p. 11), or NKIN + 1 when MULTI sets NKIN (pp. 162 and 168). The EOS addenda give
+variables are used more than one line (record) must be provided" (p. 167). There are NK + 1 of
+them (Eq. 4, p. 11), or NKIN + 1 when MULTI sets NKIN (pp. 162 and 167). The EOS addenda give
 one use of NKIN: an EOS7R run (NK = 5) started from EOS7 data, with NKIN = NK - 2, where
 "initialization will be made from only four EOS7-style variables" (Table 9, p. 80). A blank
 field reads as zero, so a record that shows fewer numbers than there are variables still gives
@@ -379,7 +379,7 @@ its commit 6f5426e, which is not in this repository. The others were found while
 release.
 
 1. **Names of more than five characters.** The guide's element names are five characters,
-   (A3, I2) (p. 172). toughio 1.15.1 also reads names of six to nine characters: it takes the
+   (A3, I2) (p. 171). toughio 1.15.1 also reads names of six to nine characters: it takes the
    length from the first name it reads in a file, five characters, or more while the ones after
    the fifth are digits, and reads every name in that file at that length. The tool reads names
    at that length, file by file, and INCON's names at the length of the deck's ELEME names, or
@@ -407,12 +407,12 @@ release.
    which the tool reads itself: a number whose exponent is written with a capital D, such as
    `1.0D-12`, or with a sign and no letter, such as `1.0-12`, and a number with blanks inside
    it, such as `0. 1`. The guide gives these fields Fortran formats, such as 7E10.4 in ROCKS.1
-   (p. 160) and 6E10.4 in ELEME.1 (p. 172), and a Fortran program reading with those formats
+   (p. 160) and 6E10.4 in ELEME.1 (p. 171), and a Fortran program reading with those formats
    accepts such numbers by default, so TOUGH may too; the guide does not say. Reading them here
    would mean reading every numeric field by its format, which the tool does not do. Another
    known case: text in the fields of PARAM.4 or INDOM.2 that hold no value, such as columns
    61-80 when there are three primary variables, when `--eos` does not give that number. Those
-   records hold one value for each primary variable, four to a record (p. 168), and Fortran
+   records hold one value for each primary variable, four to a record (pp. 167-168), and Fortran
    reads only the fields that hold them, but toughio parses all four fields of each record and
    can fail on such text; with `--eos`, the tool has it read only the fields that hold values
    (see How it reads a deck). Two other cases that toughio cannot read, a negative NAD and
@@ -432,20 +432,21 @@ The TOUGH3 facts behind the checks come from these documents, all published by L
 Berkeley National Laboratory. Page numbers are the printed ones.
 
 - [**TOUGH3 User’s Guide**](https://tough.lbl.gov/assets/files/Tough3/TOUGH3_Users_Guide_v2.pdf),
-  LBNL-2001093, updated PDF. Block order and assignment on pp. 45–46 and 55,
+  Version 1.0, LBNL-2001093, January 2018. Block order and assignment on pp. 45–46 and 55,
   ELEME on p. 72, name conventions in §8.3, material change on p. 163.
 - **TOUGH3 page**: <https://tough.lbl.gov/software/tough3/>, the table under
   "Equation-of-State Modules", and the sentence after it that names EOS7C-ECBM, T2Well-ECO2N
   and EOS9nT as licensed separately. T041's list.
-- **TOUGH2 guide**: K. Pruess, C. Oldenburg and G. Moridis, *TOUGH2 User's Guide, Version 2.0*,
-  LBNL-43134, 1999. NK + 1 primary variables: Eq. 4, p. 11. NEQ = NK: pp. 15-16. Title
-  record, keywords, records of up to 80 characters in fixed format, ENDCY and ENDFI, block
-  order: p. 19, Table 5 on p. 20, and pp. 78, 160 and 176. ROCKS and NAD: pp. 160-162. START
-  and INCON: pp. 19, 21, 162 and 168-169. MULTI and NKIN: pp. 162 and 168. PARAM.4 and
-  INDOM: p. 168. ELEME names, sequences and rock types: p. 172, and the MESH file of Figure 12,
-  p. 81. CONNE and GENER names and sequences: pp. 173-174. Element code names in format
-  (A3, I2): pp. 168 and 172-174. Blocks that end on "+++": pp. 169, 174 and 176; ROCKS and
-  ELEME end on a blank record: pp. 162 and 173.
+- **TOUGH2 guide**: K. Pruess, C. Oldenburg and G. Moridis,
+  [*TOUGH2 User's Guide, Version 2.0*](https://tough.lbl.gov/assets/files/02/documentation/TOUGH2_V2_Users_Guide.pdf),
+  LBNL-43134, 1999, revised September 2012. NK + 1 primary variables: Eq. 4, p. 11. NEQ = NK:
+  pp. 15-16. Title record, keywords, records of up to 80 characters in fixed format, ENDCY and
+  ENDFI, block order: p. 19, Table 5 on p. 20, and pp. 78, 160 and 176. ROCKS and NAD:
+  pp. 160-162. START and INCON: pp. 19-21, 162 and 168-169. MULTI and NKIN: pp. 162 and 167.
+  PARAM.4 and INDOM: pp. 167-168. ELEME names, sequences and rock types: pp. 171-172, and the
+  MESH file of Figure 12, p. 81. CONNE and GENER names and sequences: pp. 172-174. Element code
+  names in format (A3, I2): pp. 168 and 171-173. Blocks that end on "+++": pp. 169, 173 and
+  176; ROCKS and ELEME end on a blank record: pp. 162 and 172.
 - **EOS addenda**: *Some Equation of State Modules for TOUGH3*, listed as the TOUGH3 Addenda on
   the TOUGH3 page. Summary tables: EOS1 p. 3, EOS2 p. 26, EOS3 p. 34, EOS4 p. 48, EOS5 p. 61
   (its table is titled "Summary of EOS3"), EOS7 p. 69, EOS7R p. 80, EOS8 p. 99, EOS9 p. 109,

@@ -232,7 +232,7 @@ def test_gener_may_end_on_a_plus_record(tmp_path):
 
 
 def test_a_plus_record_where_a_gener_table_belongs_does_not_end_gener(tmp_path):
-    """With LTAB = 2, GENER.1.1, format 4E14.7, holds the generation times (p. 176): toughio
+    """With LTAB = 2, GENER.1.1, format 4E14.7, holds the generation times (p. 175): toughio
     fails on a +++ record there, and the error names that record's line."""
     gener = "A11 1INF 1                         COM1     1.0e-6   63000.0"
     text = edited((gener, f"{gener[:25]}    2{gener[30:]}\n+++"))
@@ -242,7 +242,7 @@ def test_a_plus_record_where_a_gener_table_belongs_does_not_end_gener(tmp_path):
 
 
 def test_a_plus_record_in_rocks_or_eleme_is_data(tmp_path):
-    """ "A blank record closes the ROCKS data block" (p. 162), and the ELEME block (p. 173)."""
+    """ "A blank record closes the ROCKS data block" (p. 162), and the ELEME block (p. 172)."""
     rocks = "SOIL1         2600.0      0.35   1.0e-12   1.0e-12   1.0e-12       1.8     900.0\n"
     # Two more rock types after SOIL1, each with a negative NAD, so no more records.
     text = edited(
@@ -257,7 +257,7 @@ def test_a_plus_record_in_rocks_or_eleme_is_data(tmp_path):
     ]
 
 
-# Element names, (A3, I2) (pp. 168, 172-174)
+# Element names, (A3, I2) (pp. 168, 171-173)
 
 
 def test_names_are_read_as_their_records_write_them(tmp_path):
@@ -360,7 +360,7 @@ def test_whether_incon_was_read_with_the_number_of_primary_variables(tmp_path):
     assert load(tmp_path, VALID, eos="EOS7C").incon_variables_known is True
 
 
-# NSEQ (pp. 169, 172-174)
+# NSEQ (pp. 168, 171-174)
 
 
 def test_eleme_nseq_defines_more_elements(tmp_path):
@@ -391,7 +391,7 @@ def test_conne_nseq_steps_both_names(tmp_path):
 
 
 def test_conne_nseq_steps_each_name_by_itself(tmp_path):
-    """NAD1 steps the first name and NAD2 the second (p. 173): where the first stops past 99,
+    """NAD1 steps the first name and NAD2 the second (pp. 172-173): where the first stops past 99,
     the second's names go on, and the first's are None."""
     deck = load(
         tmp_path,
@@ -650,7 +650,7 @@ def test_nkin_sets_the_primary_variables_in_incon(tmp_path):
 
 
 def test_nkin_sets_the_primary_variables_in_param_4(tmp_path):
-    """PARAM.4 gives NKIN + 1 values (p. 168); toughio alone would read NK + 1, two records."""
+    """PARAM.4 gives NKIN + 1 values (p. 167); toughio alone would read NK + 1, two records."""
     record = "            100000.0                 0.1                 0.0                20.0\n"
     deck = load(tmp_path, _eos7r_from_eos7(record), eos="EOS7R")
     assert deck.block_order == [
@@ -665,7 +665,7 @@ def test_nkin_sets_the_primary_variables_in_param_4(tmp_path):
 
 
 def test_param_4_fields_that_hold_values_are_still_parsed(tmp_path):
-    """With --eos EOS3, PARAM.4 holds three values (p. 168; EOS addenda, p. 34): text in the
+    """With --eos EOS3, PARAM.4 holds three values (p. 167; EOS addenda, p. 34): text in the
     third field is not a number, and the deck is not read; in the fourth, it is not looked at."""
     values = "            101300.0                10.3"
     for field, read in (

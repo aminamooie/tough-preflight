@@ -38,8 +38,8 @@ def test_the_valid_example(tmp_path):
     assert findings(tmp_path, VALID) == ([], True)
 
 
-# NSEQ: a record stands for NSEQ more, whose code numbers step by NADD (TOUGH2 guide, p. 172 for
-# ELEME, p. 173 for CONNE, p. 174 for GENER, p. 169 for INCON).
+# NSEQ: a record stands for NSEQ more, whose code numbers step by NADD (TOUGH2 guide, p. 171 for
+# ELEME, pp. 172-173 for CONNE, p. 174 for GENER, p. 168 for INCON).
 
 
 def test_eleme_sequence_defines_the_next_element(tmp_path):
@@ -56,7 +56,7 @@ def test_eleme_sequence_does_not_hide_an_undefined_element(tmp_path):
 
 
 def test_eleme_sequence_past_99(tmp_path):
-    """ "the maximum permissible code number NE + NSEQ*NADD is <= 99" (p. 172)."""
+    """ "the maximum permissible code number NE + NSEQ*NADD is <= 99" (p. 171)."""
     text = edited(
         (
             ELEME_RECORDS,
@@ -101,7 +101,7 @@ def test_incon_sequence_with_start(tmp_path):
     assert findings(tmp_path, text) == ([("T030", "warning", "A11 3")], True)
 
 
-# A blank numeric field reads as zero (Fortran; INCON.2 is format 4E20.14, p. 169).
+# A blank numeric field reads as zero (Fortran; INCON.2 is format 4E20.14, p. 168).
 
 
 def test_blank_and_explicit_zero_give_the_same_result(tmp_path):
@@ -210,7 +210,7 @@ def test_eos7r_deck_started_from_eos7_data(tmp_path):
 
 
 # Fortran reads only the fields that hold values: INCON.2 is format 4E20.14, with as many values
-# as there are primary variables (p. 169).
+# as there are primary variables (p. 168).
 
 VALUES = "            101300.0                10.3                15.0"
 MULTI = (
@@ -323,8 +323,8 @@ def test_indom_before_rocks(tmp_path):
 
 
 # An element's code name is EL and NE, format (A3, I2): "The first three characters are
-# arbitrary, the last two characters must be numbers" (ELEME.1, p. 172; also CONNE.1, p. 173,
-# GENER.1, p. 174, and INCON.1, p. 168). NE is an I2 field, read with its blanks skipped, so
+# arbitrary, the last two characters must be numbers" (ELEME.1, p. 171; also CONNE.1, p. 172,
+# GENER.1, p. 173, and INCON.1, p. 168). NE is an I2 field, read with its blanks skipped, so
 # A111 and a blank is EL A11 and NE 1, as is A11 1.
 
 
@@ -387,8 +387,8 @@ def test_names_in_a_mesh_file_are_read_the_same_way(tmp_path):
     assert findings(tmp_path, deck, mesh=mesh) == ([("T033", "error", "A11 3")], False)
 
 
-# Only CONNE, GENER and INCON may end on a record with +++ in columns 1-3 (pp. 169, 174 and
-# 176); "A blank record closes the ROCKS data block" (p. 162), and the ELEME block (p. 173).
+# Only CONNE, GENER and INCON may end on a record with +++ in columns 1-3 (pp. 169, 173 and
+# 176); "A blank record closes the ROCKS data block" (p. 162), and the ELEME block (p. 172).
 
 
 def test_a_rock_type_whose_name_begins_with_plus_signs(tmp_path):
@@ -431,7 +431,7 @@ def test_gener_may_end_on_a_plus_record(tmp_path):
 
 def test_a_mesh_file_whose_conne_ends_on_a_plus_record(tmp_path):
     """As TOUGH2 writes file MESH: CONNE ends on +++, followed by element cross-referencing
-    information (pp. 174 and 176)."""
+    information (pp. 173 and 176)."""
     mesh = tmp_path / "MESH"
     text = MESH.read_text()
     assert text.endswith("1.0       1.0\n\n")
@@ -461,7 +461,7 @@ def test_an_incon_name_that_reads_as_a_number(tmp_path):
     assert found == [("T033", "error", "12345"), ("T040", "warning", None)]
 
 
-# PARAM.4 is format 4E20.14 and INDOM.2 4E20.13 (p. 168), each with as many values as there are
+# PARAM.4 is format 4E20.14 and INDOM.2 4E20.13 (pp. 167-168), each with as many values as there are
 # primary variables, and Fortran reads only the fields that hold them.
 
 PARAM_4 = "9.81\n\n\n\nGENER"  # PARAM.2's last field, PARAM.3, PARAM.4, a blank record
@@ -500,7 +500,7 @@ def test_text_in_the_unused_part_of_a_last_param_4_record(tmp_path):
     assert findings(tmp_path, text, "EOS7R") == ([], True)
 
 
-# CONNE: NAD1 and NAD2 step the code numbers of the first and the second element (p. 173), each
+# CONNE: NAD1 and NAD2 step the code numbers of the first and the second element (pp. 172-173), each
 # by itself.
 
 

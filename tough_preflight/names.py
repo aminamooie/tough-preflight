@@ -1,9 +1,9 @@
 """Element code names, and the records that stand for several (NSEQ).
 
-TOUGH2 guide, p. 172: an element's code name is EL, NE in format (A3, I2): "The first three
+TOUGH2 guide, p. 171: an element's code name is EL, NE in format (A3, I2): "The first three
 characters are arbitrary, the last two characters must be numbers." An ELEME record with NSEQ > 0
 stands for NSEQ more elements, whose code numbers step by NADD, and "the maximum permissible code
-number NE + NSEQ*NADD is <= 99". CONNE (p. 173), GENER (p. 174) and INCON (p. 169) records step
+number NE + NSEQ*NADD is <= 99". CONNE (pp. 172-173), GENER (p. 174) and INCON (p. 168) records step
 their element names the same way, by NAD1 and NAD2, NADD, and NADD.
 """
 

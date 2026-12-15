@@ -14,21 +14,21 @@ toughio 1.15 parses the blocks. Around it, all in memory, so the user's file is 
   information, instead of the "ordinary" blank record, and "TOUGH2 will accept this type of
   input" (p. 176). toughio reads nothing after such a record in CONNE or GENER, so it is given a
   blank record in place of the one that ends either block, and reads on (_plus_closings). ROCKS
-  and ELEME end on a blank record (pp. 162 and 173), so a record in them that starts with +++,
+  and ELEME end on a blank record (pp. 162 and 172), so a record in them that starts with +++,
   such as a rock type or an element named +++01, is data.
 - A negative NAD in ROCKS is given to toughio as a blank one (p. 160; _nad_defaults).
 - toughio reads INDOM without adding its values to ROCKS, so INDOM may come before ROCKS
   (p. 19; _read_toughio).
 - When --eos gives the number of primary variables, toughio reads that many in PARAM.4 and
   INDOM.2, and parses only the fields that hold them, as Fortran reads only as many fields as
-  it has values for (p. 168; _read_toughio).
+  it has values for (pp. 167-168; _read_toughio).
 
 A keyword counts only where a block can start. Where each block ends is left to toughio's block
 readers: the records that toughio's block loop reads between blocks are noted (_read_toughio),
 and only those can start a block, so a rock named CONNE or ENDCY is data.
 
 Element names are taken from the columns of the ELEME, CONNE and GENER records that toughio
-parses, blanks and all, and compared by EL and NE, as the format (A3, I2) reads them (pp. 172-174;
+parses, blanks and all, and compared by EL and NE, as the format (A3, I2) reads them (pp. 171-173;
 names.name_key). toughio strips a name and aligns it right, which would make 'A111 ', EL A11 and
 NE 1, into ' A111'. INCON is read here instead of by toughio, with its NSEQ and NADD fields and
 the number of records that each element's primary variables take (pp. 168-169). So is the rock
@@ -73,7 +73,7 @@ RECORD_LENGTH = 80
 # five-character names this is the guide's format (A3, I2, 2I5, E15.9), p. 168.
 _INCON_SEQUENCE_FIELDS = {5: (5, 5), 6: (5, 4), 7: (4, 4), 8: (4, 3), 9: (3, 3)}
 # MA1 and MA2 in ELEME.1, format (A3, I2, 2I5, A3, A2, 6E10.4), are columns 16-20 (TOUGH2 guide,
-# p. 172). toughio 1.15.1 reads them there for every name length (block_to_format["ELEME"]).
+# p. 171). toughio 1.15.1 reads them there for every name length (block_to_format["ELEME"]).
 _MATERIAL_COLUMNS = slice(15, 20)
 # The formats that toughio 1.15.1 parses ELEME, CONNE and GENER.1 records with, by name length
 # (block_to_format; GENER's 0 is the format of its tables). The records parsed with them are
@@ -112,7 +112,7 @@ def _fortran_int(field: str) -> int | None:
 
 def _variables_record(record: str, fields: int) -> bool:
     """Whether the first `fields` fields of a record read as E20.14 reals, as INCON.2 is read
-    (TOUGH2 guide, p. 169). Fortran reads only as many fields as it has values for, so the rest
+    (TOUGH2 guide, p. 168). Fortran reads only as many fields as it has values for, so the rest
     of the record is not looked at. A blank field reads as zero, so a blank record reads too.
     """
     for start in range(0, 20 * fields, 20):
@@ -208,7 +208,7 @@ def _read_toughio(
     parses, INDOM's records, but returns no values to add.
 
     With cut, n_variables is the number of primary variables that --eos gives, and PARAM.4 and
-    INDOM.2, format 4E20.14 and 4E20.13 (p. 168), are read as Fortran reads them: as many
+    INDOM.2, format 4E20.14 and 4E20.13 (pp. 167-168), are read as Fortran reads them: as many
     records as that many values take, four to a record, parsing only the fields that hold a
     value. Otherwise toughio's own reader parses all four fields of each record.
 
@@ -336,7 +336,7 @@ def _plus_closings(
     by the loop. A reading that failed stopped at no +++ record before the line it failed on,
     and gives none. (toughio fails on a +++ record where a GENER.1.1, 1.2 or 1.3 record
     belongs, which is not a number.) Any other +++ record is given to toughio as it is: in
-    ROCKS and ELEME, which end on a blank record (pp. 162 and 173), it is data, and INCON is
+    ROCKS and ELEME, which end on a blank record (pp. 162 and 172), it is data, and INCON is
     read by _read_incon.
     """
     if reading.error is not None:
@@ -403,7 +403,7 @@ def _load(path: str | Path, what: str, titled: bool, eos: str | None = None) -> 
     structure = _structure(reading, records, first)
     # Read again while a reading shows that toughio should be given something else: no records
     # after the terminator; each negative NAD blank (p. 160); the number of primary variables
-    # in PARAM.4 and INDOM, once MULTI shows NK and NKIN (pp. 162 and 168); and a blank record
+    # in PARAM.4 and INDOM, once MULTI shows NK and NKIN (pp. 162 and 167-168); and a blank record
     # in place of the +++ record that ends CONNE, and of the one that ends GENER (p. 176). A
     # reading that stops early shows less than the next one, so each of these five changes can
     # come on a later pass, but each comes once (MULTI, once read, is kept): a sixth pass finds
@@ -524,7 +524,7 @@ def _elements(file: _File, issues: list[SequenceIssue]) -> list[Element]:
     """The elements of the file's ELEME records, each named as its record spells it.
 
     A name is the record's first columns, as many as toughio's name length (five, the guide's
-    EL and NE, p. 172), blanks and all; names are compared by EL and NE (names.name_key). The
+    EL and NE, p. 171), blanks and all; names are compared by EL and NE (names.name_key). The
     rock type is columns 16-20, read by the guide's rule (_material). A name given in two
     records keeps its last record's fields, as toughio keeps it.
     """
@@ -547,7 +547,7 @@ def _connections(file: _File, issues: list[SequenceIssue]) -> list[Connection]:
 
     The two names are the record's first two names' worth of columns, at toughio's name length,
     blanks and all (see _elements). NSEQ more connections follow, the first element's code number
-    stepping by NAD1 and the second's by NAD2 (TOUGH2 guide, p. 173). Each name is stepped by
+    stepping by NAD1 and the second's by NAD2 (TOUGH2 guide, pp. 172-173). Each name is stepped by
     itself, so where one cannot be, past 99, below 0, or for want of a code number, the other's
     names go on, and the names that could not be worked out are None. A record given twice keeps
     its last record's fields, as toughio keeps it.
@@ -615,7 +615,7 @@ def _toughio_variables(
     does not, toughio's own count, NK + 1 from MULTI, which toughio reads itself, or else as many
     records as read as numbers; but NKIN + 1 when MULTI sets NKIN, the "number of mass
     components in INCON data (default is NKIN = NK)" (TOUGH2 guide, p. 162), as the initial
-    conditions then hold NKIN + 1 primary variables (p. 168).
+    conditions then hold NKIN + 1 primary variables (p. 167).
     """
     count, from_module = _incon_variables(eos, nk or None, nkin or None)
     if from_module:

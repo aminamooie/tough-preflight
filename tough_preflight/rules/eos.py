@@ -48,7 +48,7 @@ def check_eos(deck: Deck) -> list[Finding]:
                     Severity.ERROR,
                     f"INCON for '{ic.element}' gives {_records(ic.records)} of primary variables; "
                     f"{source} has {count}, which take {_records(needed)} of four values (TOUGH2 "
-                    f"guide, p. 169)",
+                    f"guide, p. 168)",
                     location=ic.element,
                 )
             )

@@ -73,7 +73,7 @@ def test_incon_with_start_may_name_any_element(make_deck):
 
 
 def test_names_compare_by_code_number(make_deck):
-    """ "A1101" and "A11 1" are the same EL and NE in format (A3, I2) (TOUGH2 guide, p. 172)."""
+    """ "A1101" and "A11 1" are the same EL and NE in format (A3, I2) (TOUGH2 guide, p. 171)."""
     d = make_deck(
         elements=[Element("A11 1", "POMED"), Element("A11 2", "POMED")],
         connections=[Connection("A1101", "A1102")],
@@ -139,7 +139,7 @@ def test_incon_read_without_the_number_of_primary_variables(make_deck):
 
 
 def test_eleme_sequence_past_99_is_an_error(make_deck):
-    """TOUGH2 guide, p. 172: "the maximum permissible code number NE + NSEQ*NADD is <= 99"."""
+    """TOUGH2 guide, p. 171: "the maximum permissible code number NE + NSEQ*NADD is <= 99"."""
     d = make_deck(sequence_issues=[SequenceIssue("ELEME", "A1198", 3, "past 99")])
     [f] = check_sequences(d)
     assert (f.code, f.severity, f.location) == ("T034", Severity.ERROR, "A1198")

@@ -51,7 +51,7 @@ def test_missing_record_of_primary_variables(make_deck):
     ]
     assert fs[0].message == (
         "INCON for 'AAA02' gives no record of primary variables; EOS 'EOS1' "
-        "has 2, which take 1 record of four values (TOUGH2 guide, p. 169)"
+        "has 2, which take 1 record of four values (TOUGH2 guide, p. 168)"
     )
 
 
@@ -68,7 +68,7 @@ def test_eos7_and_eos8_take_one_record_without_multi(make_deck):
 
 def test_more_than_four_variables_take_two_records(make_deck):
     """PARAM.4: "When more than four primary variables are used more than one line (record)
-    must be provided" (TOUGH2 guide, p. 168). EOS7R has NK = 5, so six."""
+    must be provided" (TOUGH2 guide, p. 167). EOS7R has NK = 5, so six."""
     assert check_eos(make_deck(eos="EOS7R", initial_conditions=_incon(2, 2))) == []
     fs = check_eos(make_deck(eos="EOS7R", initial_conditions=_incon(2, 1)))
     assert [f.code for f in fs] == ["T043"]

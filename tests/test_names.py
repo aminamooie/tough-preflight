@@ -1,4 +1,4 @@
-"""Code names and NSEQ sequences (TOUGH2 guide, pp. 169 and 172-174)."""
+"""Code names and NSEQ sequences (TOUGH2 guide, pp. 168 and 171-174)."""
 
 from __future__ import annotations
 import pytest

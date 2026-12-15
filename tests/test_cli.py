@@ -105,7 +105,7 @@ def test_unparseable_mesh_names_the_mesh_file_and_the_reason(tmp_path):
 
 def test_input_that_toughio_does_not_read_exits_2_without_findings(tmp_path):
     """README, known limit 5: numbers in Fortran forms that toughio 1.15.1 does not read, in
-    fields that the guide gives E formats (ROCKS.1, 7E10.4, p. 160; ELEME.1, 6E10.4, p. 172)."""
+    fields that the guide gives E formats (ROCKS.1, 7E10.4, p. 160; ELEME.1, 6E10.4, p. 171)."""
     text = Path(VALID).read_text()
     for name, old, new, line in [
         ("capital-d", "1.0e-12   1.0e-12   1.0e-12", "1.0D-12   1.0D-12   1.0D-12", 3),
