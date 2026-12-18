@@ -11,8 +11,8 @@ def check_crossref(deck: Deck) -> list[Finding]:
             Finding(
                 "T031",
                 Severity.WARNING,
-                "external MESH not loaded; cross-references unresolved",
-                suggestion="pass --mesh to validate element references",
+                "no external grid elements available; cross-references unresolved",
+                suggestion="pass --mesh with a file containing readable ELEME records",
             )
         ]
     # Names are compared by EL and the number NE, as the format reads them (A3, I2; TOUGH2

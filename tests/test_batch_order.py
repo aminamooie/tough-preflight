@@ -67,5 +67,20 @@ def test_operator_sees_why_progress_stopped():
     )
 
 
+def test_supplied_mesh_without_elements_reports_missing_records(tmp_path):
+    mesh = tmp_path / "MESH"
+    mesh.write_text("ELEME\n\n")
+    deck = EXAMPLES / "external-mesh/INFILE"
+    args = ["--eos", "EOS3", "--mesh", str(mesh), "--json"]
+    default = run(deck, *args)
+    strict = run(deck, *args, FLAG)
+    assert (default.exit_code, strict.exit_code) == (0, 3)
+    assert default.stdout == strict.stdout
+    (warning,) = json.loads(strict.stdout)
+    assert warning["code"] == "T031"
+    assert "no external grid elements" in warning["message"]
+    assert "ELEME records" in warning["suggestion"]
+
+
 def test_read_failure_still_uses_exit_two(tmp_path):
     assert run(tmp_path / "absent", FLAG, "--json").exit_code == 2

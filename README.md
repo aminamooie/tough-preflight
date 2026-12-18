@@ -1,8 +1,12 @@
 # tough-preflight
 
-A Python command-line checker for the input files of TOUGH3, a simulator of underground fluid
-flow and heat. It is for people who set up TOUGH simulations for geothermal energy, CO₂ storage
-or nuclear-waste work.
+**Two valid temperatures. Two valid cells. The temperatures can still be assigned to the wrong cells.**
+
+tough-preflight runs 19 static checks on TOUGH3 simulation inputs before you start a job.
+It is a Python command-line tool for engineers modeling subsurface flow and heat in geothermal,
+CO₂ storage and nuclear-waste applications.
+
+[Try the swapped records](#quick-start) · [Check a batch](#use-in-ci) · [See all 19 checks](#checks)
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/checks-small-dark.svg">
@@ -13,11 +17,10 @@ or nuclear-waste work.
 
 ## Why it exists
 
-Input files should be checked against the simulator's documented rules before the run starts.
-TOUGH3, from Lawrence Berkeley National Laboratory, reads fixed-format text, with each value in
-set columns and some blocks in a set order, so a misplaced record is easy to miss. This tool
-grew out of my industry work on AI agents that check a reservoir model's input files before each
-run, and rebuilds that kind of check for TOUGH from its public documentation.
+TOUGH3, from Lawrence Berkeley National Laboratory, reads fixed-format text. A misplaced
+record can be hard to spot in a file with thousands of cells. I built this independent checker
+using [public manuals](#sources) and [synthetic examples](#examples). It can flag a mismatch
+before you commit compute time to a run.
 
 ## What you can do with it
 
@@ -127,10 +130,10 @@ can prevent this comparison. Flexible ordering with `START` and inputs without
 inline initial conditions are outside this check. Other warnings keep their
 usual status. No files are changed.
 
-Archive `findings.json` even
-when the step fails. Check warnings and notes before submitting a run. For example,
-T031 means the external grid is missing, so supply `--mesh`. A clean check cannot
-establish physical validity, convergence or the contents of an external restart file.
+Archive `findings.json` even when the step fails. Check warnings and notes before submitting
+a run. If you see T031, supply the external grid with `--mesh`. If you already did, check
+that the file contains readable ELEME records. A clean check cannot establish physical
+validity, convergence or the contents of an external restart file.
 
 For a different failure, [this deck](examples/dangling-references/INFILE) references
 cell `A11 3` twice and assigns `CLAY1` to `A11 2` without defining it. The CLI reports
@@ -250,7 +253,7 @@ what it checks (printed page numbers; the guides are listed under [Sources](#sou
 | T020 | ERROR | The CONNE block comes before the ELEME block. | Format: TOUGH2 guide, p. 19 |
 | T021 | ERROR | START follows INCON. | TOUGH3 guide, pp. 45–46 |
 | T030 | WARNING | A CONNE or GENER record, or an INCON record in a deck with START, names an element that is in neither ELEME nor the `--mesh` file. Reported once per name and block. | Judgment call: the TOUGH2 guide (pp. 168, 172-173) does not say what TOUGH does with such a record |
-| T031 | WARNING | The deck has no ELEME block and no `--mesh` was given, so T030, T032 and T033 did not run. | Judgment call |
+| T031 | WARNING | The deck has no ELEME block and no external elements are available, so T030, T032 and T033 did not run. | Judgment call |
 | T032 | ERROR | An ELEME record names a rock type that is not in ROCKS, gives a rock type number that is not a position in ROCKS (numbers count from 1, the first entry in ROCKS), or leaves the rock type blank. See known limit 3. | Format: TOUGH2 guide, p. 172; for a blank rock type, TOUGH3 change notes, p. 163 and EOS addenda, p. 89 |
 | T033 | ERROR | An INCON record in a deck without START names an element that is in neither ELEME nor the `--mesh` file. Reported once per name. When neither `--eos` nor MULTI gives the number of primary variables, an INCON name that reads as a number can go unchecked, and T036 says so (known limit 6). | Format: TOUGH2 guide, pp. 20 and 162 |
 | T034 | ERROR | An ELEME record's NSEQ and NADD take its code numbers past 99. | Format: TOUGH2 guide, p. 171 |
@@ -538,6 +541,7 @@ initial-condition entries. No example comes from the TOUGH3 distribution.
 
 ## How it was built
 
+AI coding agents implemented the author's rules, and a second model reviewed the work.
 The checker uses toughio for parsing. The diagnostics include a second pass over
 the original fixed-width records. That pass preserves details such as duplicate
 entries and source line numbers. The [checks](#checks) identify which decisions
