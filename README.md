@@ -1,43 +1,18 @@
 # tough-preflight
 
-**Two valid temperatures. Two valid cells. The temperatures can still be assigned to the wrong cells.**
+**Catch mistakes in a simulation's input before they cost you a run.**
 
-tough-preflight runs 19 static checks on TOUGH3 simulation inputs before you start a job.
-It is a Python command-line tool for engineers modeling subsurface flow and heat in geothermal,
-CO₂ storage and nuclear-waste applications.
+Engineers use TOUGH3, a simulator from Lawrence Berkeley National Laboratory, to study
+geothermal energy, underground CO₂ storage and nuclear-waste disposal. Its input is
+fixed-format text that can describe thousands of cells, and some mistakes are easy to make
+and hard to see. In the figure below, two starting temperatures are swapped. Both values look
+reasonable, but each one belongs to the other cell.
 
-[Try the swapped records](#quick-start) · [Check a batch](#use-in-ci) · [See all 19 checks](#checks)
+tough-preflight is a Python command-line tool that reads the input before you start the job.
+It runs 19 checks on the structure, the order and the cross-references of the file, tells you
+what doesn't fit and can stop a batch job before it uses any computing time.
 
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/checks-small-dark.svg">
-  <source media="(max-width: 600px)" srcset="docs/checks-small.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/checks-dark.svg">
-  <img src="docs/checks.svg" alt="tough-preflight has 19 checks in five groups: structure, order, cross-references, name sequences and the EOS module. Nine are errors, which make the command exit 1; seven are warnings and three are notes. One warning, T042, runs only with --profile geothermal.">
-</picture>
-
-## Why it exists
-
-TOUGH3, from Lawrence Berkeley National Laboratory, reads fixed-format text. A misplaced
-record can be hard to spot in a file with thousands of cells. I built this independent checker
-using [public manuals](#sources) and [synthetic examples](#examples). It can flag a mismatch
-before you commit compute time to a run.
-
-## What you can do with it
-
-- **Check** an input file before a run, offline, without TOUGH3 or its license.
-- **Stop** a batch job on a bad file: exit status 1 means errors, 2 an unreadable file and, with
-  `--fail-on-skipped-order`, 3 an order check that could not run.
-- **Find** the first INCON entry (initial conditions) out of grid order, with its line number
-  (check T037). When [toughio](https://github.com/keurfonluu/toughio), the parser underneath,
-  cannot parse a line, the error names that line too; other findings give no line number.
-
-## What's new
-
-INCON can hold two valid entries in the wrong order. Unless the file opts out with a START
-record, the TOUGH3 user's guide requires INCON to list every cell "in exactly the same order as
-they are listed in block ELEME", the grid's cell list; initial conditions "will be assigned to
-elements according to their order, not the element name" (p. 46). tough-preflight checks that
-order and reports the first entry out of place.
+[Try the example](#quick-start) · [Use it in a batch job](#use-in-ci) · [See all 19 checks](#checks)
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assignment-small-dark.svg">
@@ -46,22 +21,41 @@ order and reports the first entry out of place.
   <img src="docs/assignment.svg" alt="In examples/swapped/INFILE the grid lists A11 1 then A11 2, but INCON lists A11 2 at 80 °C first and A11 1 at 15 °C second, so tough-preflight reports T037 at line 24. examples/ordered/INFILE holds the same two entries in grid order and has no findings.">
 </picture>
 
-The fix moves each whole entry, as in the [corrected example](examples/ordered/INFILE#L23-L27).
-Changing only the names would pass the check but leave the temperatures in the wrong places.
-What TOUGH3 does with the [swapped example](examples/swapped/INFILE#L23-L27) was not tested.
+Unless the file has a START record, the TOUGH3 user's guide says that starting values "will be
+assigned to elements according to their order, not the element name" (p. 46). A swapped pair
+therefore puts the wrong temperature in both cells. tough-preflight compares the two orders and
+names the line of the first entry out of place. The fix moves each whole entry, as in the
+[corrected example](examples/ordered/INFILE#L23-L27). Changing only the names would pass the
+check but leave the temperatures where they are.
 
-In several places where toughio 1.15.1 alone reads a file differently from the TOUGH2 guide,
-such as a title that starts with START, the tool follows the guide
-([How it reads a deck](#how-it-reads-a-deck)).
+## What it gives you
 
-## What we found
+- **A check without the simulator.** It runs offline and needs neither TOUGH3 nor its license.
+- **A stop sign for batch jobs.** The exit status is 1 for errors, 2 for a file that can't be
+  read and, with `--fail-on-skipped-order`, 3 for an order that couldn't be checked.
+- **A place to look.** Every finding says what is wrong. For a value out of order, or a line that
+  the parser [toughio](https://github.com/keurfonluu/toughio) can't read, it also gives the line.
+- **The reason behind each rule.** The [list of checks](#checks) says what each one is based on.
 
-- **On its eight example decks**, two that pass and six with deliberate mistakes, all 11 commands
-  in the [Examples](#examples) table and the four under [Use in CI](#use-in-ci) give the exit
-  statuses and findings listed. The tests run each one
-  ([test_examples.py](tests/test_examples.py), [test_batch_order.py](tests/test_batch_order.py)).
-- **Not tested:** no deck comes from the TOUGH3 distribution or was run in TOUGH3, and there
-  are no results on real project files, so there is no detection rate.
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/checks-small-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/checks-small.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/checks-dark.svg">
+  <img src="docs/checks.svg" alt="tough-preflight has 19 checks in five groups: structure, order, cross-references, name sequences and the EOS module. Nine are errors, which make the command exit 1; seven are warnings and three are notes. One warning, T042, runs only with --profile geothermal.">
+</picture>
+
+## Two ideas for other simulators
+
+1. **Check how the entries fit together, not only their values.** Every number in a file can be
+   valid while two of them are in the wrong place.
+2. **Say what you could not check.** When the grid is missing, the tool can't compare the order.
+   It says so and can stop the job, instead of letting the file pass quietly.
+
+## How far it has been tested
+
+I built it from [public manuals](#sources) and [synthetic examples](#examples). The tests run the
+15 documented commands on eight example inputs, two that pass and six with deliberate mistakes.
+None of the examples was run in TOUGH3, and the tool has not been tried on real project files yet.
 
 ## Quick start
 
